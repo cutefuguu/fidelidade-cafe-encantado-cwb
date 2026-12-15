@@ -1615,7 +1615,54 @@
         // 3. FUNÇÕES UTILITÁRIAS (FORMATAÇÃO, DATAS, TOAST E LOADING)
         // =====================================================================
         function cleanPhone(value = '') {
-            return String(value).replace(/\D/g, '').slice(0, 11);
+            let digits = String(value).replace(/\D/g, '');
+            // Remove DDI 55 quando colado com 12 ou 13 dígitos (sem afetar o DDD 55)
+            if (digits.length >= 12 && digits.startsWith('55')) {
+                digits = digits.slice(2);
+            }
+            // Remove zero inicial do DDD (ex.: 041 -> 41)
+            digits = digits.replace(/^0+/, '');
+            return digits.slice(0, 11);
+        }
+
+        function getPhoneVariants(digits = '') {
+            const clean = cleanPhone(digits);
+            if (!clean) return [];
+            const variants = new Set([clean]);
+
+            // Considera variação do 9º dígito (10 vs 11 dígitos) para evitar duplicidade
+            if (clean.length === 11 && clean[2] === '9') {
+                variants.add(clean.slice(0, 2) + clean.slice(3));
+            } else if (clean.length === 10) {
+                variants.add(clean.slice(0, 2) + '9' + clean.slice(2));
+            }
+
+            return Array.from(variants);
+        }
+
+        async function findExistingClientByPhone(digits) {
+            const variants = getPhoneVariants(digits);
+            if (variants.length === 0 || !db) return null;
+
+            // 1) Busca direta pelo ID do documento (incluindo variação com/sem 9º dígito)
+            for (const variant of variants) {
+                const snap = await getDoc(doc(db, 'clientes', variant));
+                if (snap.exists()) {
+                    return { id: snap.id, ref: snap.ref, data: snap.data() };
+                }
+            }
+
+            // 2) Fallback: verifica cadastros antigos cujo ID no Firestore seja diferente do telefone limpo
+            const allSnap = await getDocs(collection(db, 'clientes'));
+            for (const docSnap of allSnap.docs) {
+                const data = docSnap.data() || {};
+                const storedDigits = cleanPhone(data.telefone || docSnap.id);
+                if (storedDigits && variants.includes(storedDigits)) {
+                    return { id: docSnap.id, ref: docSnap.ref, data };
+                }
+            }
+
+            return null;
         }
 
         function formatPhone(value = '') {
@@ -2252,16 +2299,16 @@
 
             try {
                 setButtonLoading(submitBtn, true, 'Buscando...');
-                const clientRef = doc(db, 'clientes', digits);
-                const snap = await getDoc(clientRef);
+                const found = await findExistingClientByPhone(digits);
 
-                if (!snap.exists()) {
+                if (!found) {
                     notFoundBanner.classList.remove('hidden');
                     document.getElementById('loyalty-result-card')?.classList.add('hidden');
                     return;
                 }
 
-                const client = { id: snap.id, ...snap.data() };
+                const clientRef = found.ref;
+                const client = { id: found.id, ...found.data };
                 const todayKey = getLocalDateKey();
 
                 // Trava de 1 check-in por dia
@@ -2373,15 +2420,16 @@
 
             try {
                 setButtonLoading(submitBtn, true, 'Verificando...');
-                const clientRef = doc(db, 'clientes', digits);
-                const existing = await getDoc(clientRef);
+                const existing = await findExistingClientByPhone(digits);
 
-                if (existing.exists()) {
-                    showToast('Este WhatsApp já está cadastrado! Use a aba "Fazer Check-in".', 'info');
-                    document.getElementById('checkin-phone').value = formatPhone(digits);
+                if (existing) {
+                    showToast('Este número de WhatsApp já está cadastrado! Use a aba "Fazer Check-in".', 'warning');
+                    document.getElementById('checkin-phone').value = existing.data.telefone || formatPhone(digits);
                     switchTab('checkin');
                     return;
                 }
+
+                const clientRef = doc(db, 'clientes', digits);
 
                 // Validação de presença por GPS antes do primeiro check-in
                 const gpsCheck = await verifyPresenceByGPS(submitBtn);
