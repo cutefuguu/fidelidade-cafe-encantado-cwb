@@ -894,57 +894,80 @@
                     </div>
                     <div>
                         <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="text-base font-semibold text-forest tracking-tight">Copiloto de Operação (IA)</h3>
+                            <h3 class="text-sm sm:text-base font-semibold text-forest tracking-tight">Copiloto de Operação (IA)</h3>
                             <span class="px-2 py-0.5 rounded-full bg-sageSoft border border-moss/30 text-[10px] font-semibold text-forest uppercase tracking-wider">
-                                Gemini
+                                WhatsApp Inteligente
                             </span>
                         </div>
                         <p class="text-xs text-charcoal/60 mt-0.5 leading-relaxed">
-                            Mensagens encantadas para reativar clientes, celebrar aniversários e lembrar vales-brinde no WhatsApp.
+                            Dispare mensagens personalizadas de boas-vindas, retenção, aniversário e lembretes de Vale-Brinde.
                         </p>
                     </div>
                 </div>
 
-                <!-- Campo discreto para configurar a chave da API do Gemini no navegador do gestor -->
-                <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                <!-- Configuração discreta da chave da API Gemini no navegador -->
+                <div class="flex items-center gap-2 w-full sm:w-auto">
                     <input
                         id="gemini-key-input"
                         type="password"
                         autocomplete="off"
                         placeholder="Chave API Gemini (opcional)"
-                        class="w-full sm:w-48 px-3 py-1.5 rounded-xl bg-cream border border-sand text-xs text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15 transition-all"
+                        class="w-full sm:w-52 px-3 py-2 rounded-xl bg-cream border border-sand text-xs text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15 transition-all"
                     />
                     <button
                         type="button"
                         onclick="saveGeminiApiKeyFromUI()"
-                        class="px-3 py-1.5 rounded-xl bg-sageSoft hover:bg-moss/25 text-forest border border-moss/30 text-xs font-medium transition-colors shrink-0"
-                        title="Salvar chave localmente no navegador"
+                        class="px-3.5 py-2 rounded-full bg-sageSoft hover:bg-moss/25 border border-moss/35 text-forest text-xs font-medium transition-colors shrink-0"
                     >
                         Salvar
                     </button>
                 </div>
             </div>
 
-            <!-- Gerador de Mensagens para WhatsApp (Retenção, Aniversariantes & Vales) -->
+            <!-- Gerador de Mensagens para WhatsApp (Retenção, Aniversariantes, Vales & Novos Cadastros) -->
             <div class="space-y-4">
                 <div class="flex flex-col gap-3">
-                    <div>
-                        <h4 class="text-sm font-semibold text-forest">Mensagens para WhatsApp</h4>
-                        <p class="text-xs text-charcoal/60 mt-0.5">
-                            Gere convites personalizados no tom do Café Encantado prontos para enviar via WhatsApp.
-                        </p>
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h4 class="text-sm font-semibold text-forest">Mensagens para WhatsApp</h4>
+                            <p class="text-xs text-charcoal/60 mt-0.5">
+                                Gere convites personalizados no tom do Café Encantado prontos para enviar via WhatsApp.
+                            </p>
+                        </div>
+
+                        <!-- Switch: Disparo automático de boas-vindas ao detectar novo cadastro -->
+                        <label class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-cream border border-sand cursor-pointer self-start sm:self-auto shrink-0">
+                            <input
+                                id="copilot-auto-welcome-toggle"
+                                type="checkbox"
+                                checked
+                                onchange="toggleAutoWelcome(this)"
+                                class="sr-only peer"
+                            />
+                            <div class="relative w-8 h-4.5 bg-sand rounded-full peer peer-checked:bg-forest transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+                            <span class="text-[11px] font-medium text-forest">Auto boas-vindas (novos)</span>
+                        </label>
                     </div>
 
-                    <!-- Sub-abas: Em Risco (30+ dias) | Aniversariantes do Mês | Com Vale-Brinde -->
-                    <div class="bg-sageSoft p-1 rounded-2xl sm:rounded-full inline-flex flex-wrap sm:flex-nowrap items-center gap-1 border border-moss/25 self-start max-w-full">
+                    <!-- Sub-abas: Novos Cadastros | Em Risco (30+ dias) | Aniversariantes do Mês | Com Vale-Brinde -->
+                    <div class="bg-sageSoft p-1 rounded-2xl sm:rounded-full inline-flex flex-wrap items-center gap-1 border border-moss/25 self-start max-w-full">
+                        <button
+                            id="copilot-tab-new"
+                            type="button"
+                            onclick="switchCopilotTab('new')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all bg-forest text-cream shadow-sm inline-flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+                        >
+                            <span>Novos Cadastros</span>
+                            <span id="badge-count-new" class="px-1.5 py-0.5 rounded-full bg-white/20 text-cream text-[10px] font-semibold">0</span>
+                        </button>
                         <button
                             id="copilot-tab-risk"
                             type="button"
                             onclick="switchCopilotTab('risk')"
-                            class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all bg-forest text-cream shadow-sm inline-flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all text-forest/75 hover:text-forest inline-flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
                         >
                             <span>Em Risco (30+ dias)</span>
-                            <span id="badge-count-risk" class="px-1.5 py-0.5 rounded-full bg-white/20 text-cream text-[10px] font-semibold">0</span>
+                            <span id="badge-count-risk" class="px-1.5 py-0.5 rounded-full bg-forest/10 text-forest text-[10px] font-semibold">0</span>
                         </button>
                         <button
                             id="copilot-tab-birthday"
@@ -967,42 +990,52 @@
                     </div>
                 </div>
 
-                <!-- Teste Rápido de Envio Automatizado no WhatsApp (Pré-preenchido para Tainá) -->
+                <!-- Envio Rápido por Nome do Cliente (Busca e preenche o WhatsApp automaticamente) -->
                 <div class="p-4 rounded-xl bg-sageSoft/55 border border-moss/30 space-y-3">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <p class="text-xs font-semibold text-forest">
-                            Teste rápido de envio (WhatsApp)
+                            Envio rápido para cliente (WhatsApp)
                         </p>
-                        <span class="text-[10px] uppercase tracking-wider font-medium text-forest/65">
-                            Link direto wa.me
+                        <span id="copilot-autofill-hint" class="text-[10px] uppercase tracking-wider font-medium text-forest/65">
+                            Digite o nome para preencher o número
                         </span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <input
-                            id="copilot-test-name"
-                            type="text"
-                            value="Tainá"
-                            placeholder="Nome do cliente"
-                            class="px-3 py-2 rounded-xl bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
-                        />
+                        <!-- Campo de nome com autocomplete em tempo real da base de clientes -->
+                        <div class="relative">
+                            <input
+                                id="copilot-test-name"
+                                type="text"
+                                autocomplete="off"
+                                placeholder="Buscar cliente pelo nome..."
+                                oninput="handleQuickClientNameInput(this.value)"
+                                onfocus="handleQuickClientNameInput(this.value)"
+                                class="w-full px-3 py-2 rounded-xl bg-white border border-sand text-xs text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
+                            />
+                            <div
+                                id="copilot-name-suggestions"
+                                class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl border border-sand shadow-soft max-h-48 overflow-y-auto z-30 divide-y divide-sand/60"
+                            ></div>
+                        </div>
+
                         <input
                             id="copilot-test-phone"
                             type="tel"
                             inputmode="numeric"
-                            value="(92) 9388-3458"
-                            placeholder="(00) 00000-0000"
+                            placeholder="WhatsApp preenchido automático"
                             maxlength="15"
-                            class="px-3 py-2 rounded-xl bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
+                            class="px-3 py-2 rounded-xl bg-white border border-sand text-xs text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
                         />
                         <select
                             id="copilot-test-context"
                             class="px-3 py-2 rounded-xl bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
                         >
-                            <option value="almost">Faltam 2 pontos (8/10)</option>
+                            <option value="first">Boas-vindas (Novo cadastro)</option>
+                            <option value="almost">Faltam poucos pontos</option>
                             <option value="risk">Em risco (30+ dias)</option>
                             <option value="birthday">Feliz Aniversário</option>
                             <option value="vip">Cliente VIP (3+ cartões)</option>
-                            <option value="first">Boas-vindas (1ª visita)</option>
+                            <option value="vouchers">Lembrete de Vale-Brinde</option>
                         </select>
                     </div>
                     <div class="flex justify-end">
@@ -1186,6 +1219,7 @@
                     href="#"
                     target="_blank"
                     rel="noopener noreferrer"
+                    onclick="markActiveWelcomeAsSent()"
                     class="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-full bg-forest hover:bg-forestHover text-cream text-xs font-medium transition-all shadow-pill flex items-center justify-center gap-1.5"
                 >
                     <svg class="w-3.5 h-3.5 text-moss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1477,6 +1511,8 @@
         const GEMINI_API_KEY = ''; // Opcional: cole sua chave da API Gemini aqui ou salve no painel do gestor
         const GEMINI_MODEL = 'gemini-2.5-flash';
         const GEMINI_STORAGE_KEY = 'cafe_encantado_gemini_key_v1';
+        const WELCOMED_STORAGE_KEY = 'cafe_encantado_welcomed_clients_v1';
+        const AUTO_WELCOME_STORAGE_KEY = 'cafe_encantado_auto_welcome_v1';
 
         const WHEEL_COLOR_PALETTE = [
             { bg: '#1B432C', text: '#FAF8F5' },
@@ -1603,75 +1639,99 @@
         let unsubscribeClients = null;
         let unsubscribeHistory = null;
         let unsubscribeConfig = null;
-        let activeCopilotTab = 'risk';
+        let activeCopilotTab = 'new';
         let activeWaPhoneClean = '';
+        let activeWaClientId = null;
+        let activeWaContext = '';
+        let selectedQuickClient = null;
+        let welcomedClientIds = new Set(JSON.parse(localStorage.getItem(WELCOMED_STORAGE_KEY) || '[]'));
+        let autoWelcomeEnabled = localStorage.getItem(AUTO_WELCOME_STORAGE_KEY) !== 'false';
+        let initialClientsSnapshotLoaded = false;
+        let knownClientIds = new Set();
         let pendingConfirmAction = null; // { type, clientId, clientName }
         let activeActionMenuClientId = null;
         let managerReadNotifSignature = '';
         let latestNotifSignature = '';
         let draftManagerPrizes = [];
 
+        function normalizeSearchText(str = '') {
+            return String(str)
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        function saveWelcomedClients() {
+            try {
+                localStorage.setItem(WELCOMED_STORAGE_KEY, JSON.stringify(Array.from(welcomedClientIds)));
+            } catch (err) {
+                console.warn('Não foi possível salvar histórico de boas-vindas:', err);
+            }
+        }
+
         // =====================================================================
-        // 3. FUNÇÕES UTILITÁRIAS (FORMATAÇÃO, DATAS, TOAST E LOADING)
+        // 3. UTILITÁRIOS DE TELEFONE, DATAS, BUSCA ANTIDUPLICIDADE E UI
         // =====================================================================
         function cleanPhone(value = '') {
-            let digits = String(value).replace(/\D/g, '');
-            // Remove DDI 55 quando colado com 12 ou 13 dígitos (sem afetar o DDD 55)
+            let digits = String(value || '').replace(/\D/g, '');
             if (digits.length >= 12 && digits.startsWith('55')) {
                 digits = digits.slice(2);
             }
-            // Remove zero inicial do DDD (ex.: 041 -> 41)
-            digits = digits.replace(/^0+/, '');
+            if (digits.length >= 11 && digits.startsWith('0')) {
+                digits = digits.slice(1);
+            }
             return digits.slice(0, 11);
         }
 
-        function getPhoneVariants(digits = '') {
-            const clean = cleanPhone(digits);
-            if (!clean) return [];
-            const variants = new Set([clean]);
+        function formatPhone(value = '') {
+            const d = cleanPhone(value);
+            if (!d) return '';
+            if (d.length <= 2) return `(${d}`;
+            if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+            if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+            return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
+        }
 
-            // Considera variação do 9º dígito (10 vs 11 dígitos) para evitar duplicidade
+        function getPhoneVariants(digits) {
+            const clean = cleanPhone(digits);
+            const variants = new Set();
+            if (!clean) return [];
+            variants.add(clean);
             if (clean.length === 11 && clean[2] === '9') {
                 variants.add(clean.slice(0, 2) + clean.slice(3));
             } else if (clean.length === 10) {
                 variants.add(clean.slice(0, 2) + '9' + clean.slice(2));
             }
-
             return Array.from(variants);
         }
 
         async function findExistingClientByPhone(digits) {
+            if (!db) return null;
             const variants = getPhoneVariants(digits);
-            if (variants.length === 0 || !db) return null;
+            if (variants.length === 0) return null;
 
-            // 1) Busca direta pelo ID do documento (incluindo variação com/sem 9º dígito)
             for (const variant of variants) {
-                const snap = await getDoc(doc(db, 'clientes', variant));
+                const ref = doc(db, 'clientes', variant);
+                const snap = await getDoc(ref);
                 if (snap.exists()) {
-                    return { id: snap.id, ref: snap.ref, data: snap.data() };
+                    return { id: snap.id, ref, data: snap.data() };
                 }
             }
 
-            // 2) Fallback: verifica cadastros antigos cujo ID no Firestore seja diferente do telefone limpo
+            // Varredura de segurança para encontrar cadastros antigos com ID/formatação diferente
+            const variantSet = new Set(variants);
             const allSnap = await getDocs(collection(db, 'clientes'));
             for (const docSnap of allSnap.docs) {
                 const data = docSnap.data() || {};
-                const storedDigits = cleanPhone(data.telefone || docSnap.id);
-                if (storedDigits && variants.includes(storedDigits)) {
+                const idDigits = cleanPhone(docSnap.id);
+                const telDigits = cleanPhone(data.telefone || '');
+                if (variantSet.has(idDigits) || variantSet.has(telDigits)) {
                     return { id: docSnap.id, ref: docSnap.ref, data };
                 }
             }
 
             return null;
-        }
-
-        function formatPhone(value = '') {
-            const digits = cleanPhone(value);
-            if (!digits) return '';
-            if (digits.length <= 2) return `(${digits}`;
-            if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-            if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-            return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
         }
 
         function getLocalDateKey(date = new Date()) {
@@ -1682,33 +1742,61 @@
         }
 
         function getLocalTimeKey(date = new Date()) {
-            const hh = String(date.getHours()).padStart(2, '0');
-            const mm = String(date.getMinutes()).padStart(2, '0');
-            return `${hh}:${mm}`;
+            const h = String(date.getHours()).padStart(2, '0');
+            const m = String(date.getMinutes()).padStart(2, '0');
+            return `${h}:${m}`;
         }
 
         function formatDateBrFromKey(dateKey) {
             if (!dateKey || typeof dateKey !== 'string') return '—';
-            const parts = dateKey.split('-');
+            const clean = dateKey.slice(0, 10);
+            const parts = clean.split('-');
             if (parts.length !== 3) return dateKey;
             return `${parts[2]}/${parts[1]}/${parts[0]}`;
         }
 
-        function formatTimestamp(isoOrDate) {
-            if (!isoOrDate) return '—';
-            const dt = typeof isoOrDate === 'string' ? new Date(isoOrDate) : (isoOrDate.toDate ? isoOrDate.toDate() : new Date(isoOrDate));
-            if (Number.isNaN(dt.getTime())) return String(isoOrDate);
-            return dt.toLocaleString('pt-BR', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
+        function formatTimestamp(isoOrTs) {
+            if (!isoOrTs) return '—';
+            let dateObj = null;
+            if (typeof isoOrTs === 'string') {
+                dateObj = new Date(isoOrTs);
+            } else if (typeof isoOrTs?.toDate === 'function') {
+                dateObj = isoOrTs.toDate();
+            } else if (isoOrTs instanceof Date) {
+                dateObj = isoOrTs;
+            }
+            if (!dateObj || Number.isNaN(dateObj.getTime())) return '—';
+            return `${formatDateBrFromKey(getLocalDateKey(dateObj))} ${getLocalTimeKey(dateObj)}`;
+        }
+
+        function daysSinceDateKey(dateKey) {
+            if (!dateKey || typeof dateKey !== 'string') return null;
+            const parts = dateKey.slice(0, 10).split('-').map(Number);
+            if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+            const past = new Date(parts[0], parts[1] - 1, parts[2]);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            return Math.floor((today - past) / (1000 * 60 * 60 * 24));
+        }
+
+        function isBirthdayToday(birthdateKey) {
+            if (!birthdateKey || typeof birthdateKey !== 'string') return false;
+            const parts = birthdateKey.slice(0, 10).split('-');
+            if (parts.length !== 3) return false;
+            const now = new Date();
+            return Number(parts[1]) === now.getMonth() + 1 && Number(parts[2]) === now.getDate();
+        }
+
+        function isBirthdayThisMonth(birthdateKey) {
+            if (!birthdateKey || typeof birthdateKey !== 'string') return false;
+            const parts = birthdateKey.slice(0, 10).split('-');
+            if (parts.length !== 3) return false;
+            const now = new Date();
+            return Number(parts[1]) === now.getMonth() + 1;
         }
 
         function escapeHtml(str = '') {
-            return String(str)
+            return String(str ?? '')
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
@@ -1716,70 +1804,40 @@
                 .replace(/'/g, '&#39;');
         }
 
-        function isBirthdayToday(birthdateStr) {
-            if (!birthdateStr || typeof birthdateStr !== 'string') return false;
-            const parts = birthdateStr.split('-');
-            if (parts.length !== 3) return false;
-            const now = new Date();
-            return Number(parts[1]) === now.getMonth() + 1 && Number(parts[2]) === now.getDate();
-        }
-
-        function isBirthdayThisMonth(birthdateStr) {
-            if (!birthdateStr || typeof birthdateStr !== 'string') return false;
-            const parts = birthdateStr.split('-');
-            if (parts.length !== 3) return false;
-            return Number(parts[1]) === new Date().getMonth() + 1;
-        }
-
-        function daysSinceDateKey(dateKey) {
-            if (!dateKey || typeof dateKey !== 'string') return null;
-            const parts = dateKey.split('-').map(Number);
-            if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
-            const target = new Date(parts[0], parts[1] - 1, parts[2]);
-            const today = new Date();
-            const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-            return Math.floor((todayStart - target) / (1000 * 60 * 60 * 24));
-        }
-
         function ensureFirebaseReady() {
-            if (!db) {
-                showToast('Configure as chaves do Firebase para salvar dados na nuvem.', 'error');
+            if (!firebaseReady || !db) {
+                showToast('Configure suas chaves do Firebase no código para salvar os dados na nuvem.', 'warning');
                 return false;
             }
             return true;
         }
 
-        function getFirestoreErrorMessage(err, fallback = 'Não foi possível concluir a operação. Tente novamente.') {
-            const code = err?.code || '';
-            if (code === 'permission-denied') {
-                return 'Permissão negada no Firestore. Verifique as Regras de Segurança no Console do Firebase.';
-            }
-            if (code === 'unavailable') {
-                return 'Sem conexão com o servidor. Verifique sua internet e tente novamente.';
-            }
-            return fallback;
-        }
-
-        function setButtonLoading(btn, isLoading, loadingText = 'Processando...') {
+        function setButtonLoading(btn, isLoading, loadingText = 'Aguarde...') {
             if (!btn) return;
             if (isLoading) {
                 if (!btn.dataset.originalHtml) {
                     btn.dataset.originalHtml = btn.innerHTML;
                 }
                 btn.disabled = true;
-                btn.innerHTML = `
-                    <svg class="w-4 h-4 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                        <path class="opacity-85" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
-                    </svg>
-                    <span>${escapeHtml(loadingText)}</span>
-                `;
+                btn.innerHTML = `<span>${escapeHtml(loadingText)}</span>`;
             } else {
                 btn.disabled = false;
                 if (btn.dataset.originalHtml) {
                     btn.innerHTML = btn.dataset.originalHtml;
+                    delete btn.dataset.originalHtml;
                 }
             }
+        }
+
+        function getFirestoreErrorMessage(err, fallback = 'Ocorreu um erro ao acessar o banco de dados.') {
+            const code = err?.code || '';
+            if (code === 'permission-denied') {
+                return 'Permissão negada no Firestore. Verifique as Regras de Segurança no Console do Firebase.';
+            }
+            if (code === 'unavailable') {
+                return 'Sem conexão com o servidor no momento. Tente novamente em instantes.';
+            }
+            return fallback;
         }
 
         function showToast(message, type = 'success') {
@@ -2780,6 +2838,9 @@
             const keyInput = document.getElementById('gemini-key-input');
             if (keyInput && savedGeminiKey) keyInput.value = savedGeminiKey;
 
+            const autoToggle = document.getElementById('copilot-auto-welcome-toggle');
+            if (autoToggle) autoToggle.checked = autoWelcomeEnabled;
+
             applyGpsToggleUI();
             renderManagerWheelPreview();
             startManagerRealtimeSync();
@@ -2800,15 +2861,41 @@
             if (unsubscribeClients) unsubscribeClients();
             if (unsubscribeHistory) unsubscribeHistory();
 
+            initialClientsSnapshotLoaded = false;
+            knownClientIds = new Set();
+
             const syncBadge = document.getElementById('manager-sync-status');
 
             unsubscribeClients = onSnapshot(
                 collection(db, 'clientes'),
                 (snapshot) => {
-                    managerClients = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+                    const nextClients = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+                    // Detecta novos cadastros em tempo real após o carregamento inicial do painel
+                    const newlyRegistered = [];
+                    if (initialClientsSnapshotLoaded) {
+                        nextClients.forEach((c) => {
+                            if (!knownClientIds.has(c.id)) {
+                                newlyRegistered.push(c);
+                            }
+                        });
+                    }
+
+                    nextClients.forEach((c) => knownClientIds.add(c.id));
+                    initialClientsSnapshotLoaded = true;
+
+                    managerClients = nextClients;
                     managerClients.sort((a, b) => (b.ultima_visita || '').localeCompare(a.ultima_visita || ''));
                     if (syncBadge) syncBadge.classList.remove('hidden');
                     renderManagerDashboard();
+
+                    // Se o disparo automático estiver ativo, prepara a mensagem de boas-vindas imediatamente
+                    if (autoWelcomeEnabled && newlyRegistered.length > 0) {
+                        const newest = newlyRegistered[0];
+                        if (!welcomedClientIds.has(newest.id)) {
+                            triggerAutoWelcomeForNewClient(newest);
+                        }
+                    }
                 },
                 (err) => {
                     console.error('Erro ao ouvir clientes:', err);
@@ -3359,9 +3446,33 @@
         // =====================================================================
         // 15. SINO DE NOTIFICAÇÕES DO GESTOR
         // =====================================================================
+        function getNewSignupClients() {
+            const now = new Date();
+            const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+            const minKey = getLocalDateKey(sevenDaysAgo);
+
+            return managerClients
+                .filter((c) => {
+                    const regDateKey = (c.data_cadastro || '').slice(0, 10);
+                    const isRecent = regDateKey ? regDateKey >= minKey : (Number(c.visitas_totais) || 0) <= 1;
+                    return isRecent;
+                })
+                .sort((a, b) => (b.data_cadastro || '').localeCompare(a.data_cadastro || ''));
+        }
+
         function buildManagerNotifications() {
             const notifications = [];
             const todayKey = getLocalDateKey();
+
+            const pendingNewClients = getNewSignupClients().filter((c) => !welcomedClientIds.has(c.id));
+            if (pendingNewClients.length > 0) {
+                notifications.push({
+                    title: `${pendingNewClients.length} novo(s) cadastro(s) aguardando boas-vindas`,
+                    desc: pendingNewClients.map((c) => c.nome).slice(0, 3).join(', '),
+                    actionTab: 'new',
+                    tone: 'forest'
+                });
+            }
 
             const birthdayToday = managerClients.filter((c) => isBirthdayToday(c.data_nascimento));
             if (birthdayToday.length > 0) {
@@ -3632,6 +3743,7 @@ Sem markdown, sem texto extra fora do JSON.`;
             activeCopilotTab = tab;
 
             const tabs = [
+                { id: 'new', btnId: 'copilot-tab-new', badgeId: 'badge-count-new' },
                 { id: 'risk', btnId: 'copilot-tab-risk', badgeId: 'badge-count-risk' },
                 { id: 'birthday', btnId: 'copilot-tab-birthday', badgeId: 'badge-count-birthday' },
                 { id: 'vouchers', btnId: 'copilot-tab-vouchers', badgeId: 'badge-count-vouchers' }
@@ -3654,10 +3766,118 @@ Sem markdown, sem texto extra fora do JSON.`;
             renderCopilotLists();
         }
 
+        function toggleAutoWelcome(checkboxEl) {
+            autoWelcomeEnabled = Boolean(checkboxEl.checked);
+            try {
+                localStorage.setItem(AUTO_WELCOME_STORAGE_KEY, String(autoWelcomeEnabled));
+            } catch (err) {
+                console.warn(err);
+            }
+            showToast(
+                autoWelcomeEnabled
+                    ? 'Disparo automático de boas-vindas ativado para novos cadastros.'
+                    : 'Disparo automático pausado (você ainda pode enviar manualmente na aba Novos Cadastros).',
+                'info'
+            );
+        }
+
+        async function triggerAutoWelcomeForNewClient(client) {
+            if (!client) return;
+            const panelVisible = !document.getElementById('manager-panel')?.classList.contains('hidden');
+            if (!panelVisible) return;
+
+            showToast(`Novo cadastro detectado: ${client.nome || 'Cliente'}! Preparando boas-vindas...`, 'success');
+            const remaining = Math.max(0, TOTAL_STAMPS - (Number(client.cartao_atual) || 0));
+
+            await openWhatsappGeneratorModal({
+                clientId: client.id,
+                name: client.nome || 'Cliente',
+                phone: client.telefone || client.id,
+                meta: `${client.telefone || formatPhone(client.id)} • Novo cadastro detectado agora`,
+                context: 'first',
+                remaining
+            });
+        }
+
+        function handleQuickClientNameInput(rawValue) {
+            const dropdown = document.getElementById('copilot-name-suggestions');
+            const phoneInput = document.getElementById('copilot-test-phone');
+            const hintEl = document.getElementById('copilot-autofill-hint');
+            const query = normalizeSearchText(rawValue);
+
+            if (!dropdown) return;
+
+            if (!query) {
+                selectedQuickClient = null;
+                dropdown.classList.add('hidden');
+                dropdown.innerHTML = '';
+                if (hintEl) hintEl.textContent = 'Digite o nome para preencher o número';
+                return;
+            }
+
+            const matches = managerClients.filter((c) => {
+                const normName = normalizeSearchText(c.nome || '');
+                const normPhone = cleanPhone(c.telefone || c.id);
+                return normName.includes(query) || (cleanPhone(rawValue) && normPhone.includes(cleanPhone(rawValue)));
+            }).slice(0, 6);
+
+            // Se houver correspondência exata do nome (ou único resultado muito próximo), já preenche o número automaticamente
+            const exactMatch = matches.find((c) => normalizeSearchText(c.nome || '') === query);
+            if (exactMatch) {
+                selectedQuickClient = exactMatch;
+                if (phoneInput) phoneInput.value = exactMatch.telefone || formatPhone(exactMatch.id);
+                if (hintEl) hintEl.textContent = `Cliente encontrado (${exactMatch.cartao_atual || 0}/${TOTAL_STAMPS} pontos)`;
+            } else {
+                selectedQuickClient = null;
+                if (hintEl) hintEl.textContent = matches.length > 0 ? 'Selecione o cliente na lista' : 'Nenhum cliente com esse nome';
+            }
+
+            if (matches.length === 0) {
+                dropdown.classList.add('hidden');
+                dropdown.innerHTML = '';
+                return;
+            }
+
+            dropdown.innerHTML = matches.map((c) => `
+                <button
+                    type="button"
+                    onclick="selectQuickClientSuggestion('${escapeHtml(c.id)}')"
+                    class="w-full px-3 py-2 text-left hover:bg-sageSoft/70 transition-colors flex items-center justify-between gap-2"
+                >
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-forest truncate">${escapeHtml(c.nome || 'Sem nome')}</p>
+                        <p class="text-[11px] text-charcoal/55">${escapeHtml(c.telefone || formatPhone(c.id))}</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-cream border border-sand text-[10px] font-medium text-forest shrink-0">
+                        ${Number(c.cartao_atual) || 0}/${TOTAL_STAMPS}
+                    </span>
+                </button>
+            `).join('');
+            dropdown.classList.remove('hidden');
+        }
+
+        function selectQuickClientSuggestion(clientId) {
+            const client = managerClients.find((c) => c.id === clientId);
+            const nameInput = document.getElementById('copilot-test-name');
+            const phoneInput = document.getElementById('copilot-test-phone');
+            const hintEl = document.getElementById('copilot-autofill-hint');
+            const dropdown = document.getElementById('copilot-name-suggestions');
+
+            if (!client) return;
+            selectedQuickClient = client;
+
+            if (nameInput) nameInput.value = client.nome || '';
+            if (phoneInput) phoneInput.value = client.telefone || formatPhone(client.id);
+            if (hintEl) hintEl.textContent = `Número preenchido • ${client.cartao_atual || 0}/${TOTAL_STAMPS} pontos`;
+            if (dropdown) dropdown.classList.add('hidden');
+        }
+
         function renderCopilotLists() {
             const listEl = document.getElementById('copilot-clients-list');
             if (!listEl) return;
 
+            const newClients = getNewSignupClients();
+            const pendingNewCount = newClients.filter((c) => !welcomedClientIds.has(c.id)).length;
             const riskClients = managerClients.filter((c) => {
                 const d = daysSinceDateKey(c.ultima_visita);
                 return d !== null && d >= 30;
@@ -3665,17 +3885,21 @@ Sem markdown, sem texto extra fora do JSON.`;
             const birthdayClients = managerClients.filter((c) => isBirthdayThisMonth(c.data_nascimento));
             const voucherClients = managerClients.filter((c) => Array.isArray(c.vouchers_ativos) && c.vouchers_ativos.length > 0);
 
+            const badgeNew = document.getElementById('badge-count-new');
+            if (badgeNew) badgeNew.textContent = pendingNewCount;
             document.getElementById('badge-count-risk').textContent = riskClients.length;
             document.getElementById('badge-count-birthday').textContent = birthdayClients.length;
             document.getElementById('badge-count-vouchers').textContent = voucherClients.length;
 
             const list =
+                activeCopilotTab === 'new' ? newClients :
                 activeCopilotTab === 'risk' ? riskClients :
                 activeCopilotTab === 'birthday' ? birthdayClients :
                 voucherClients;
 
             if (list.length === 0) {
                 const emptyText =
+                    activeCopilotTab === 'new' ? 'Nenhum novo cadastro nos últimos 7 dias.' :
                     activeCopilotTab === 'risk' ? 'Nenhum cliente em risco (30+ dias sem visita) no momento.' :
                     activeCopilotTab === 'birthday' ? 'Nenhum aniversariante encontrado neste mês.' :
                     'Nenhum cliente com Vale-Brinde pendente no momento.';
@@ -3685,23 +3909,41 @@ Sem markdown, sem texto extra fora do JSON.`;
 
             listEl.innerHTML = list.map((c) => {
                 const remaining = Math.max(0, TOTAL_STAMPS - (Number(c.cartao_atual) || 0));
+                const alreadyWelcomed = welcomedClientIds.has(c.id);
+                const contextToUse = activeCopilotTab === 'new' ? 'first' : activeCopilotTab;
                 const meta =
-                    activeCopilotTab === 'risk' ? `Última visita há ${daysSinceDateKey(c.ultima_visita)} dias • Faltam ${remaining} ponto(s)` :
-                    activeCopilotTab === 'birthday' ? `Nascimento: ${formatDateBrFromKey(c.data_nascimento)} • ${c.cartao_atual || 0}/10 pontos` :
-                    `Vale ativo: ${(c.vouchers_ativos[0]?.premio || 'Brinde Especial')}`;
+                    activeCopilotTab === 'new'
+                        ? `Cadastrado em ${c.data_cadastro ? formatTimestamp(c.data_cadastro) : formatDateBrFromKey(c.ultima_visita)} • ${c.telefone || formatPhone(c.id)}`
+                        : activeCopilotTab === 'risk'
+                            ? `Última visita há ${daysSinceDateKey(c.ultima_visita)} dias • Faltam ${remaining} ponto(s)`
+                            : activeCopilotTab === 'birthday'
+                                ? `Nascimento: ${formatDateBrFromKey(c.data_nascimento)} • ${c.cartao_atual || 0}/10 pontos`
+                                : `Vale ativo: ${(c.vouchers_ativos[0]?.premio || 'Brinde Especial')}`;
 
                 return `
                     <div class="p-3.5 rounded-xl bg-cream/70 border border-sand flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <p class="text-xs font-semibold text-forest">${escapeHtml(c.nome || 'Cliente')}</p>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="text-xs font-semibold text-forest">${escapeHtml(c.nome || 'Cliente')}</p>
+                                ${activeCopilotTab === 'new' && alreadyWelcomed ? `
+                                    <span class="px-2 py-0.5 rounded-full bg-sageSoft border border-moss/30 text-[10px] font-medium text-forest">
+                                        Boas-vindas enviada
+                                    </span>
+                                ` : ''}
+                                ${activeCopilotTab === 'new' && !alreadyWelcomed ? `
+                                    <span class="px-2 py-0.5 rounded-full bg-espresso text-cream text-[10px] font-medium">
+                                        Novo
+                                    </span>
+                                ` : ''}
+                            </div>
                             <p class="text-[11px] text-charcoal/60 mt-0.5">${escapeHtml(meta)}</p>
                         </div>
                         <button
                             type="button"
-                            onclick="generateClientWhatsappMessage('${escapeHtml(c.id)}', '${activeCopilotTab}', this)"
+                            onclick="generateClientWhatsappMessage('${escapeHtml(c.id)}', '${contextToUse}', this)"
                             class="px-3.5 py-2 rounded-full bg-forest hover:bg-forestHover disabled:opacity-60 text-cream text-xs font-medium transition-colors shrink-0 inline-flex items-center justify-center gap-1.5"
                         >
-                            <span>Gerar Mensagem IA</span>
+                            <span>${activeCopilotTab === 'new' ? (alreadyWelcomed ? 'Reenviar Boas-Vindas' : 'Enviar Boas-Vindas') : 'Gerar Mensagem IA'}</span>
                         </button>
                     </div>
                 `;
@@ -3717,18 +3959,18 @@ Sem markdown, sem texto extra fora do JSON.`;
                 return `Olá, ${first}! Passando para lembrar que o seu Vale-Brinde (${voucherTitle || 'prêmio da Roleta Encantada'}) está guardado te esperando aqui no Café Encantado. Vem aproveitar na sua próxima visita!`;
             }
             if (context === 'almost') {
-                return `Oi, ${first}! Sentimos sua falta por aqui no Café Encantado. Faltam apenas ${remaining} ponto(s) no seu cartão para você girar a nossa Roleta de Brindes. Vem tomar um café com a gente!`;
+                return `Olá, ${first}! Falta bem pouquinho para você girar a Roleta Encantada aqui no Café Encantado — restam apenas ${remaining} ponto(s) no seu cartão! Vem tomar um café com a gente.`;
             }
             if (context === 'vip') {
-                return `Olá, ${first}! Muito obrigado por ser um(a) cliente tão especial do Café Encantado. Preparamos nossos cafés fresquinhos esperando pela sua próxima visita!`;
+                return `Olá, ${first}! Passando para agradecer por fazer parte da história do Café Encantado como cliente VIP. Seu lugar especial e um café fresquinho estão sempre te esperando por aqui!`;
             }
-            if (context === 'first') {
-                return `Olá, ${first}! Que alegria receber você no Café Encantado! Seu cartão fidelidade já está ativo e a cada visita você chega mais perto da nossa Roleta de Brindes.`;
+            if (context === 'first' || context === 'new') {
+                return `Olá, ${first}! Que alegria ter você no Clube de Fidelidade do Café Encantado! Seu primeiro ponto já está garantido — faltam ${remaining} visita(s) para girar nossa Roleta de Brindes. Até logo!`;
             }
-            return `Olá, ${first}! Faz um tempinho que não te vemos no Café Encantado e estamos com saudades. Faltam ${remaining} ponto(s) no seu cartão para girar a nossa Roleta de Brindes — vem tomar um café quentinho com a gente!`;
+            return `Olá, ${first}! Sentimos sua falta aqui no Café Encantado! Faltam apenas ${remaining} ponto(s) no seu cartão fidelidade para girar a Roleta de Brindes. Passa por aqui para um café fresquinho!`;
         }
 
-        async function openWhatsappGeneratorModal({ name, phone, meta, context, remaining = 2, voucherTitle = '' }, btn) {
+        async function openWhatsappGeneratorModal({ clientId = null, name, phone, meta, context, remaining = 2, voucherTitle = '' }, btn) {
             try {
                 if (btn) setButtonLoading(btn, true, 'Gerando...');
 
@@ -3745,6 +3987,8 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
                     message = buildFallbackWhatsappMessage({ name, context, remaining, voucherTitle });
                 }
 
+                activeWaClientId = clientId;
+                activeWaContext = context;
                 activeWaPhoneClean = cleanPhone(phone);
                 document.getElementById('ai-wa-client-name').textContent = name;
                 document.getElementById('ai-wa-client-meta').textContent = meta || formatPhone(phone);
@@ -3755,6 +3999,15 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
                 document.getElementById('ai-whatsapp-modal')?.classList.remove('hidden');
             } finally {
                 if (btn) setButtonLoading(btn, false);
+            }
+        }
+
+        function markActiveWelcomeAsSent() {
+            if (activeWaClientId && (activeWaContext === 'first' || activeWaContext === 'new')) {
+                welcomedClientIds.add(activeWaClientId);
+                saveWelcomedClients();
+                renderCopilotLists();
+                renderManagerNotifications();
             }
         }
 
@@ -3777,6 +4030,7 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
                 : '';
 
             await openWhatsappGeneratorModal({
+                clientId: client.id,
                 name: client.nome || 'Cliente',
                 phone: client.telefone || client.id,
                 meta: `${client.telefone || formatPhone(client.id)} • ${client.cartao_atual || 0}/${TOTAL_STAMPS} pontos`,
@@ -3787,21 +4041,54 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
         }
 
         async function generateQuickTestWhatsappMessage(btn) {
-            const name = (document.getElementById('copilot-test-name')?.value || 'Tainá').trim();
-            const phone = document.getElementById('copilot-test-phone')?.value || '(92) 9388-3458';
-            const context = document.getElementById('copilot-test-context')?.value || 'almost';
+            const nameInput = document.getElementById('copilot-test-name');
+            const phoneInput = document.getElementById('copilot-test-phone');
+            const name = (nameInput?.value || '').trim();
+            let phone = (phoneInput?.value || '').trim();
+            const context = document.getElementById('copilot-test-context')?.value || 'first';
 
-            if (cleanPhone(phone).length < 10) {
-                showToast('Informe um telefone válido para o teste.', 'warning');
+            // Tenta localizar o cliente cadastrado pelo nome caso ainda não tenha clicado na sugestão
+            let matchedClient = selectedQuickClient;
+            if (!matchedClient && name) {
+                const normQuery = normalizeSearchText(name);
+                matchedClient = managerClients.find((c) => normalizeSearchText(c.nome || '') === normQuery)
+                    || managerClients.find((c) => normalizeSearchText(c.nome || '').includes(normQuery))
+                    || null;
+                if (matchedClient && !phone) {
+                    phone = matchedClient.telefone || formatPhone(matchedClient.id);
+                    if (phoneInput) phoneInput.value = phone;
+                }
+            }
+
+            if (!name) {
+                showToast('Digite o nome do cliente.', 'warning');
+                nameInput?.focus();
                 return;
             }
 
+            if (cleanPhone(phone).length < 10) {
+                showToast('Selecione um cliente cadastrado ou informe um WhatsApp válido com DDD.', 'warning');
+                phoneInput?.focus();
+                return;
+            }
+
+            const remaining = matchedClient
+                ? Math.max(0, TOTAL_STAMPS - (Number(matchedClient.cartao_atual) || 0))
+                : 2;
+            const voucherTitle = matchedClient && Array.isArray(matchedClient.vouchers_ativos) && matchedClient.vouchers_ativos[0]
+                ? matchedClient.vouchers_ativos[0].premio
+                : '';
+
             await openWhatsappGeneratorModal({
-                name,
+                clientId: matchedClient?.id || null,
+                name: matchedClient?.nome || name,
                 phone,
-                meta: `${formatPhone(phone)} • Envio de teste`,
+                meta: matchedClient
+                    ? `${formatPhone(phone)} • ${matchedClient.cartao_atual || 0}/${TOTAL_STAMPS} pontos`
+                    : `${formatPhone(phone)} • Envio rápido`,
                 context,
-                remaining: 2
+                remaining,
+                voucherTitle
             }, btn);
         }
 
@@ -3809,6 +4096,7 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
             const text = document.getElementById('ai-wa-textarea')?.value || '';
             try {
                 await navigator.clipboard.writeText(text);
+                markActiveWelcomeAsSent();
                 showToast('Mensagem copiada!', 'success');
             } catch {
                 showToast('Selecione e copie o texto manualmente.', 'info');
@@ -3926,6 +4214,11 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
                 popover.classList.add('hidden');
                 bellBtn?.setAttribute('aria-expanded', 'false');
             }
+            const suggestions = document.getElementById('copilot-name-suggestions');
+            const quickNameInput = document.getElementById('copilot-test-name');
+            if (suggestions && !suggestions.classList.contains('hidden') && !suggestions.contains(e.target) && e.target !== quickNameInput) {
+                suggestions.classList.add('hidden');
+            }
         });
 
         // Expõe as funções chamadas por onclick/onchange no HTML
@@ -3959,6 +4252,10 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
             saveGeminiApiKeyFromUI,
             analyzeWeekWithAI,
             switchCopilotTab,
+            toggleAutoWelcome,
+            handleQuickClientNameInput,
+            selectQuickClientSuggestion,
+            markActiveWelcomeAsSent,
             generateClientWhatsappMessage,
             generateQuickTestWhatsappMessage,
             copyAiWhatsappMessage,
