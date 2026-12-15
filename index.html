@@ -926,7 +926,7 @@
 
             <!-- Gerador de Mensagens para WhatsApp (Retenção, Aniversariantes, Vales & Novos Cadastros) -->
             <div class="space-y-4">
-                <div class="flex flex-col gap-3">
+                <div class="flex flex-col gap-3.5">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
                             <h4 class="text-sm font-semibold text-forest">Mensagens para WhatsApp</h4>
@@ -936,21 +936,22 @@
                         </div>
 
                         <!-- Switch: Disparo automático de boas-vindas ao detectar novo cadastro -->
-                        <label class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-cream border border-sand cursor-pointer self-start sm:self-auto shrink-0">
+                        <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-cream border border-sand cursor-pointer self-start sm:self-auto shrink-0 select-none">
                             <input
                                 id="copilot-auto-welcome-toggle"
                                 type="checkbox"
                                 checked
                                 onchange="toggleAutoWelcome(this)"
-                                class="sr-only peer"
+                                class="w-3.5 h-3.5 rounded accent-forest cursor-pointer"
                             />
-                            <div class="relative w-8 h-4.5 bg-sand rounded-full peer peer-checked:bg-forest transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
-                            <span class="text-[11px] font-medium text-forest">Auto boas-vindas (novos)</span>
+                            <span class="text-[11px] font-medium text-forest whitespace-nowrap">
+                                Auto boas-vindas (novos)
+                            </span>
                         </label>
                     </div>
 
-                    <!-- Sub-abas: Novos Cadastros | Em Risco (30+ dias) | Aniversariantes do Mês | Com Vale-Brinde -->
-                    <div class="bg-sageSoft p-1 rounded-2xl sm:rounded-full inline-flex flex-wrap items-center gap-1 border border-moss/25 self-start max-w-full">
+                    <!-- Sub-abas: Novos Cadastros | Cartão Completo 10/10 | Em Risco (30+ dias) | Aniversariantes do Mês | Com Vale-Brinde -->
+                    <div class="bg-sageSoft p-1.5 rounded-2xl flex flex-wrap items-center gap-1.5 border border-moss/25 w-full">
                         <button
                             id="copilot-tab-new"
                             type="button"
@@ -959,6 +960,15 @@
                         >
                             <span>Novos Cadastros</span>
                             <span id="badge-count-new" class="px-1.5 py-0.5 rounded-full bg-white/20 text-cream text-[10px] font-semibold">0</span>
+                        </button>
+                        <button
+                            id="copilot-tab-ready"
+                            type="button"
+                            onclick="switchCopilotTab('ready')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all text-forest/75 hover:text-forest inline-flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+                        >
+                            <span>Cartão Completo 10/10</span>
+                            <span id="badge-count-ready" class="px-1.5 py-0.5 rounded-full bg-forest/10 text-forest text-[10px] font-semibold">0</span>
                         </button>
                         <button
                             id="copilot-tab-risk"
@@ -1031,6 +1041,7 @@
                             class="px-3 py-2 rounded-xl bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
                         >
                             <option value="first">Boas-vindas (Novo cadastro)</option>
+                            <option value="ready">Cartão Completo (10/10)</option>
                             <option value="almost">Faltam poucos pontos</option>
                             <option value="risk">Em risco (30+ dias)</option>
                             <option value="birthday">Feliz Aniversário</option>
@@ -3586,7 +3597,9 @@
                 items.push({
                     id: `ready_${ready.length}`,
                     title: `${ready.length} cartão(ões) completo(s) (10/10)`,
-                    desc: `${ready.slice(0, 2).map((c) => c.nome.split(' ')[0]).join(', ')} já podem girar a Roleta Encantada.`,
+                    desc: `${ready.slice(0, 2).map((c) => c.nome.split(' ')[0]).join(', ')} já podem girar a Roleta Encantada e resgatar o brinde.`,
+                    actionLabel: 'Avisar no WhatsApp',
+                    actionTab: 'ready',
                     priority: true
                 });
             }
@@ -3858,7 +3871,7 @@
 
         function switchCopilotTab(tab) {
             activeCopilotTab = tab;
-            const tabs = ['new', 'risk', 'birthday', 'vouchers'];
+            const tabs = ['new', 'ready', 'risk', 'birthday', 'vouchers'];
             tabs.forEach((t) => {
                 const btn = document.getElementById(`copilot-tab-${t}`);
                 const badge = document.getElementById(`badge-count-${t}`);
@@ -3878,10 +3891,14 @@
             const listEl = document.getElementById('copilot-clients-list');
             if (!listEl) return;
 
+            // Exibe somente clientes novos que ainda não receberam mensagem de boas-vindas
             const newClients = managerClients.filter((c) => {
                 const days = daysSinceDateKey((c.data_cadastro || '').slice(0, 10));
-                return days !== null && days <= 7;
+                return days !== null && days <= 7 && !welcomedClientIds.has(c.id);
             });
+
+            // Clientes que completaram 10/10 e podem resgatar o brinde
+            const readyClients = managerClients.filter((c) => (Number(c.cartao_atual) || 0) >= TOTAL_STAMPS);
 
             const riskClients = managerClients.filter((c) => {
                 const days = daysSinceDateKey(c.ultima_visita);
@@ -3895,11 +3912,13 @@
             );
 
             const bNew = document.getElementById('badge-count-new');
+            const bReady = document.getElementById('badge-count-ready');
             const bRisk = document.getElementById('badge-count-risk');
             const bBday = document.getElementById('badge-count-birthday');
             const bVouch = document.getElementById('badge-count-vouchers');
 
             if (bNew) bNew.textContent = newClients.length;
+            if (bReady) bReady.textContent = readyClients.length;
             if (bRisk) bRisk.textContent = riskClients.length;
             if (bBday) bBday.textContent = bdayClients.length;
             if (bVouch) bVouch.textContent = voucherClients.length;
@@ -3911,7 +3930,11 @@
             if (activeCopilotTab === 'new') {
                 activeList = newClients;
                 contextKey = 'first';
-                emptyMsg = 'Nenhum cadastro novo nos últimos 7 dias.';
+                emptyMsg = 'Todos os novos cadastros recentes já receberam boas-vindas!';
+            } else if (activeCopilotTab === 'ready') {
+                activeList = readyClients;
+                contextKey = 'ready';
+                emptyMsg = 'Nenhum cliente com cartão completo (10/10) aguardando resgate no momento.';
             } else if (activeCopilotTab === 'risk') {
                 activeList = riskClients;
                 emptyMsg = 'Ótima notícia! Nenhum cliente há mais de 30 dias sem visitar.';
@@ -3935,12 +3958,13 @@
             listEl.innerHTML = activeList.map((c) => {
                 const remaining = Math.max(0, TOTAL_STAMPS - (Number(c.cartao_atual) || 0));
                 const daysAway = daysSinceDateKey(c.ultima_visita);
-                const alreadyWelcomed = welcomedClientIds.has(c.id);
                 const safeId = escapeHtml(c.id);
 
                 let detailText = `${Number(c.cartao_atual) || 0}/10 selos`;
                 if (activeCopilotTab === 'new') {
-                    detailText = `Cadastrado em ${formatTimestamp(c.data_cadastro)} • ${alreadyWelcomed ? 'Boas-vindas enviada' : 'Novo'}`;
+                    detailText = `Cadastrado em ${formatTimestamp(c.data_cadastro)} • Aguardando boas-vindas`;
+                } else if (activeCopilotTab === 'ready') {
+                    detailText = `Cartão completo (10/10) • Pronto para girar a roleta e resgatar brinde`;
                 } else if (activeCopilotTab === 'risk') {
                     detailText = `Há ${daysAway} dias sem visitar • Faltam ${remaining} ponto(s)`;
                 } else if (activeCopilotTab === 'birthday') {
@@ -3955,8 +3979,11 @@
                         <div>
                             <div class="flex items-center gap-2 flex-wrap">
                                 <p class="text-xs font-semibold text-charcoal">${escapeHtml(c.nome || 'Cliente')}</p>
-                                ${activeCopilotTab === 'new' && !alreadyWelcomed ? `
+                                ${activeCopilotTab === 'new' ? `
                                     <span class="px-2 py-0.5 rounded-full bg-forest text-cream text-[10px] font-semibold">Novo</span>
+                                ` : ''}
+                                ${activeCopilotTab === 'ready' ? `
+                                    <span class="px-2 py-0.5 rounded-full bg-espresso text-cream text-[10px] font-semibold">10/10 Prontos</span>
                                 ` : ''}
                             </div>
                             <p class="text-[11px] text-charcoal/60 mt-0.5">${escapeHtml(c.telefone || formatPhone(c.id))} • ${escapeHtml(detailText)}</p>
@@ -4037,6 +4064,9 @@
 
             if (context === 'first') {
                 return `Olá, ${firstName}! Que alegria ter você no Clube de Fidelidade do Café Encantado. Seu primeiro selo (1/10) já está garantido! Esperamos você em breve para o próximo café quentinho.`;
+            }
+            if (context === 'ready') {
+                return `Parabéns, ${firstName}! Você completou as 10 visitas no seu cartão do Café Encantado! Na sua próxima visita, passe no balcão para girar a nossa Roleta Encantada e resgatar o seu brinde especial.`;
             }
             if (context === 'almost') {
                 return `Oi, ${firstName}! Passando para avisar que faltam só ${remaining || 2} ponto(s) no seu cartão do Café Encantado para você girar a nossa Roleta Encantada de brindes. Vem tomar um café com a gente!`;
@@ -4137,7 +4167,7 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
                 id: digits,
                 nome: nameVal,
                 telefone: formatPhone(digits),
-                cartao_atual: contextVal === 'almost' ? 8 : 1,
+                cartao_atual: contextVal === 'ready' ? 10 : contextVal === 'almost' ? 8 : 1,
                 recompensas_resgatadas: contextVal === 'vip' ? 3 : 0,
                 vouchers_ativos: contextVal === 'vouchers' ? [{ premio: 'Bebida Grátis' }] : []
             };
@@ -4163,6 +4193,8 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
                 saveWelcomedClients();
                 renderCopilotLists();
                 renderManagerNotifications();
+                closeAiWhatsappModal();
+                showToast('Boas-vindas enviada! Lista de novos cadastros atualizada.', 'success');
             }
         }
 
