@@ -1077,8 +1077,8 @@
                     </p>
                 </div>
 
-                <!-- Busca por Nome ou Telefone -->
-                <div class="relative w-full sm:w-72">
+                <!-- Campo de Busca por Nome ou WhatsApp -->
+                <div class="relative w-full sm:w-64">
                     <svg class="w-4 h-4 text-charcoal/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="11" cy="11" r="8" />
                         <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -1086,17 +1086,33 @@
                     <input
                         id="manager-search-input"
                         type="search"
-                        placeholder="Buscar por nome ou telefone..."
-                        class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-cream border border-sand text-sm text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15 transition-all"
+                        placeholder="Buscar por nome ou WhatsApp..."
+                        class="w-full pl-9 pr-3.5 py-2 rounded-xl bg-cream border border-sand text-xs text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15 transition-all"
                     />
                 </div>
             </div>
 
-            <!-- Barra Discreta de Ações em Massa nas Colunas -->
+            <!-- Barra Discreta de Ordenação e Ações em Massa nas Colunas -->
             <div class="px-5 sm:px-6 py-3 bg-cream/60 border-b border-sand flex flex-wrap items-center justify-between gap-2.5">
-                <span class="text-[11px] uppercase tracking-[0.12em] font-medium text-charcoal/55">
-                    Manutenção das colunas
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] uppercase tracking-[0.12em] font-medium text-charcoal/55">
+                        Ordenação
+                    </span>
+                    <button
+                        id="btn-toggle-client-sort"
+                        type="button"
+                        onclick="toggleClientSortOrder()"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-sageSoft/70 border border-moss/35 text-[11px] font-medium text-forest transition-colors"
+                        title="Alternar entre cadastros mais recentes e mais antigos"
+                    >
+                        <svg class="w-3.5 h-3.5 text-forest/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 6h18" />
+                            <path d="M7 12h10" />
+                            <path d="M10 18h4" />
+                        </svg>
+                        <span id="label-client-sort">Cadastro (mais recentes)</span>
+                    </button>
+                </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
@@ -1107,7 +1123,7 @@
                             <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
                             <path d="M3 3v5h5" />
                         </svg>
-                        <span>Zerar todas as visitas</span>
+                        <span>Resetar visitas (1/10)</span>
                     </button>
                     <button
                         type="button"
@@ -1435,7 +1451,7 @@
                 <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
                 <path d="M3 3v5h5" />
             </svg>
-            <span>Zerar visitas</span>
+            <span>Resetar visitas (1/10)</span>
         </button>
         <button
             type="button"
@@ -1636,6 +1652,7 @@
         // Estado da Área do Gestor
         let managerClients = [];
         let managerHistory = [];
+        let clientSortOrder = 'desc'; // 'desc' = mais recentes primeiro | 'asc' = mais antigos primeiro
         let unsubscribeClients = null;
         let unsubscribeHistory = null;
         let unsubscribeConfig = null;
@@ -1769,14 +1786,47 @@
             return `${formatDateBrFromKey(getLocalDateKey(dateObj))} ${getLocalTimeKey(dateObj)}`;
         }
 
-        function daysSinceDateKey(dateKey) {
-            if (!dateKey || typeof dateKey !== 'string') return null;
-            const parts = dateKey.slice(0, 10).split('-').map(Number);
-            if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
-            const past = new Date(parts[0], parts[1] - 1, parts[2]);
-            const now = new Date();
-            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            return Math.floor((today - past) / (1000 * 60 * 60 * 24));
+        function getRegistrationTimeMs(client) {
+            const raw = client?.data_cadastro;
+            if (raw) {
+                if (typeof raw === 'string') {
+                    const ms = Date.parse(raw);
+                    if (!Number.isNaN(ms)) return ms;
+                } else if (typeof raw?.toDate === 'function') {
+                    const ms = raw.toDate().getTime();
+                    if (!Number.isNaN(ms)) return ms;
+                } else if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+                    return raw.getTime();
+                }
+            }
+            // Fallback para cadastros antigos que não possuíam data_cadastro
+            if (client?.ultima_visita) {
+                const ms = Date.parse(`${client.ultima_visita}T00:00:00`);
+                if (!Number.isNaN(ms)) return ms;
+            }
+            return 0;
+        }
+
+        function sortManagerClients() {
+            managerClients.sort((a, b) => {
+                const diff = getRegistrationTimeMs(b) - getRegistrationTimeMs(a);
+                if (diff !== 0) {
+                    return clientSortOrder === 'desc' ? diff : -diff;
+                }
+                return (a.nome || '').localeCompare(b.nome || '', 'pt-BR');
+            });
+        }
+
+        function toggleClientSortOrder() {
+            clientSortOrder = clientSortOrder === 'desc' ? 'asc' : 'desc';
+            const labelEl = document.getElementById('label-client-sort');
+            if (labelEl) {
+                labelEl.textContent = clientSortOrder === 'desc'
+                    ? 'Cadastro (mais recentes)'
+                    : 'Cadastro (mais antigos)';
+            }
+            sortManagerClients();
+            renderManagerClientsTable();
         }
 
         function isBirthdayToday(birthdateKey) {
@@ -1793,6 +1843,18 @@
             if (parts.length !== 3) return false;
             const now = new Date();
             return Number(parts[1]) === now.getMonth() + 1;
+        }
+
+        function daysSinceDateKey(dateKey) {
+            if (!dateKey || typeof dateKey !== 'string') return null;
+            const clean = dateKey.slice(0, 10);
+            const parts = clean.split('-').map(Number);
+            if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+            const targetDate = new Date(parts[0], parts[1] - 1, parts[2]);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const diffMs = today.getTime() - targetDate.getTime();
+            return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
         }
 
         function escapeHtml(str = '') {
@@ -2885,7 +2947,7 @@
                     initialClientsSnapshotLoaded = true;
 
                     managerClients = nextClients;
-                    managerClients.sort((a, b) => (b.ultima_visita || '').localeCompare(a.ultima_visita || ''));
+                    sortManagerClients();
                     if (syncBadge) syncBadge.classList.remove('hidden');
                     renderManagerDashboard();
 
@@ -2981,6 +3043,9 @@
                         <td class="py-3.5 px-5">
                             <p class="font-medium text-charcoal">${escapeHtml(c.nome || 'Sem nome')}</p>
                             <p class="text-xs text-charcoal/55 mt-0.5">${escapeHtml(c.telefone || formatPhone(c.id))}</p>
+                            ${c.data_cadastro ? `
+                                <p class="text-[11px] text-charcoal/45 mt-0.5">Cadastro: ${formatTimestamp(c.data_cadastro)}</p>
+                            ` : ''}
                             ${activeVouchersCount > 0 ? `
                                 <span class="inline-flex items-center mt-1 px-2 py-0.5 rounded-full bg-sageSoft border border-moss/35 text-[10px] font-semibold text-forest">
                                     ✦ ${activeVouchersCount} vale(s)-brinde ativo(s)
@@ -3089,20 +3154,20 @@
             const descEl = document.getElementById('manager-confirm-desc');
 
             if (type === 'reset-all-visits') {
-                titleEl.textContent = 'Zerar todas as visitas?';
-                descEl.textContent = 'Isso vai zerar o cartão atual e as visitas totais de todos os clientes, além de limpar os registros de check-in do histórico.';
+                titleEl.textContent = 'Resetar todas as visitas para 1/10?';
+                descEl.textContent = 'Isso vai redefinir o cartão atual e as visitas totais de todos os clientes para 1/10 (preservando o check-in inicial do cadastro) e remover os demais registros de check-in do histórico.';
             } else if (type === 'reset-all-redemptions') {
                 titleEl.textContent = 'Zerar todos os resgates?';
                 descEl.textContent = 'Isso vai zerar as recompensas resgatadas e os vales-brinde ativos de todos os clientes, além de limpar os resgates do histórico.';
             } else if (type === 'reset-client-visits') {
-                titleEl.textContent = `Zerar visitas de ${client?.nome || 'cliente'}?`;
-                descEl.textContent = 'O cartão atual e as visitas totais deste cliente voltarão para 0 no Firestore.';
+                titleEl.textContent = `Resetar visitas de ${client?.nome || 'cliente'} para 1/10?`;
+                descEl.textContent = 'O cartão atual e as visitas totais deste cliente voltarão para 1/10 no Firestore, mantendo o check-in inicial do cadastro.';
             } else if (type === 'reset-client-redemptions') {
                 titleEl.textContent = `Zerar resgates de ${client?.nome || 'cliente'}?`;
-                descEl.textContent = 'As recompensas resgatadas e vales-brinde ativos deste cliente serão zerados no Firestore.';
+                descEl.textContent = 'As recompensas resgatadas e os vales-brinde ativos deste cliente serão zerados no Firestore.';
             } else if (type === 'delete-client') {
-                titleEl.textContent = `Excluir ${client?.nome || 'cliente'}?`;
-                descEl.textContent = 'O cadastro deste cliente e o histórico de visitas vinculado a ele serão removidos permanentemente do Firestore.';
+                titleEl.textContent = `Excluir ${client?.nome || 'usuário'}?`;
+                descEl.textContent = 'Esta ação remove definitivamente o cadastro do cliente e todo o histórico de visitas/resgates dele do Firestore.';
             }
 
             document.getElementById('manager-confirm-modal')?.classList.remove('hidden');
@@ -3126,15 +3191,28 @@
                     await Promise.all(
                         managerClients.map((c) =>
                             updateDoc(doc(db, 'clientes', c.id), {
-                                cartao_atual: 0,
-                                visitas_totais: 0,
-                                ultima_visita: ''
+                                cartao_atual: 1,
+                                visitas_totais: 1,
+                                ultima_visita: (c.data_cadastro || '').slice(0, 10)
                             })
                         )
                     );
-                    const checkinDocs = managerHistory.filter((h) => h.tipo_evento === 'check-in');
-                    await Promise.all(checkinDocs.map((h) => deleteDoc(doc(db, 'historico_visitas', h.id))));
-                    showToast('Todas as visitas foram zeradas com sucesso.', 'success');
+                    // Mantém apenas o 1º check-in (do cadastro) de cada cliente no histórico
+                    const checkinsByPhone = new Map();
+                    managerHistory
+                        .filter((h) => h.tipo_evento === 'check-in')
+                        .sort((a, b) => `${a.data || ''} ${a.hora || ''}`.localeCompare(`${b.data || ''} ${b.hora || ''}`))
+                        .forEach((h) => {
+                            const key = cleanPhone(h.telefone);
+                            if (!checkinsByPhone.has(key)) checkinsByPhone.set(key, []);
+                            checkinsByPhone.get(key).push(h);
+                        });
+                    const extraCheckins = [];
+                    checkinsByPhone.forEach((list) => {
+                        if (list.length > 1) extraCheckins.push(...list.slice(1));
+                    });
+                    await Promise.all(extraCheckins.map((h) => deleteDoc(doc(db, 'historico_visitas', h.id))));
+                    showToast('Todas as visitas foram resetadas para 1/10 com sucesso.', 'success');
                 } else if (type === 'reset-all-redemptions') {
                     await Promise.all(
                         managerClients.map((c) =>
@@ -3152,14 +3230,18 @@
                 } else if (type === 'reset-client-visits' && clientId) {
                     const target = managerClients.find((c) => c.id === clientId);
                     await updateDoc(doc(db, 'clientes', clientId), {
-                        cartao_atual: 0,
-                        visitas_totais: 0,
-                        ultima_visita: ''
+                        cartao_atual: 1,
+                        visitas_totais: 1,
+                        ultima_visita: (target?.data_cadastro || '').slice(0, 10)
                     });
                     const digits = cleanPhone(target?.telefone || clientId);
-                    const related = managerHistory.filter((h) => h.tipo_evento === 'check-in' && cleanPhone(h.telefone) === digits);
-                    await Promise.all(related.map((h) => deleteDoc(doc(db, 'historico_visitas', h.id))));
-                    showToast('Visitas do cliente zeradas.', 'success');
+                    const related = managerHistory
+                        .filter((h) => h.tipo_evento === 'check-in' && cleanPhone(h.telefone) === digits)
+                        .sort((a, b) => `${a.data || ''} ${a.hora || ''}`.localeCompare(`${b.data || ''} ${b.hora || ''}`));
+                    // Remove apenas os check-ins extras, preservando o primeiro registro do cadastro
+                    const extraRelated = related.slice(1);
+                    await Promise.all(extraRelated.map((h) => deleteDoc(doc(db, 'historico_visitas', h.id))));
+                    showToast('Visitas do cliente resetadas para 1/10.', 'success');
                 } else if (type === 'reset-client-redemptions' && clientId) {
                     const target = managerClients.find((c) => c.id === clientId);
                     await updateDoc(doc(db, 'clientes', clientId), {
@@ -3169,22 +3251,28 @@
                         ultimo_brinde: ''
                     });
                     const digits = cleanPhone(target?.telefone || clientId);
-                    const related = managerHistory.filter((h) => h.tipo_evento === 'resgate' && cleanPhone(h.telefone) === digits);
+                    const related = managerHistory.filter(
+                        (h) => h.tipo_evento === 'resgate' && cleanPhone(h.telefone) === digits
+                    );
                     await Promise.all(related.map((h) => deleteDoc(doc(db, 'historico_visitas', h.id))));
-                    showToast('Resgates do cliente zerados.', 'success');
+                    showToast('Resgates do cliente zerados com sucesso.', 'success');
                 } else if (type === 'delete-client' && clientId) {
                     const target = managerClients.find((c) => c.id === clientId);
                     await deleteDoc(doc(db, 'clientes', clientId));
                     const digits = cleanPhone(target?.telefone || clientId);
                     const related = managerHistory.filter((h) => cleanPhone(h.telefone) === digits);
                     await Promise.all(related.map((h) => deleteDoc(doc(db, 'historico_visitas', h.id))));
-                    showToast('Usuário excluído do Firestore.', 'success');
+                    if (currentClient && currentClient.id === clientId) {
+                        currentClient = null;
+                        document.getElementById('loyalty-result-card')?.classList.add('hidden');
+                    }
+                    showToast('Usuário excluído do Firestore com sucesso.', 'success');
                 }
 
                 closeManagerConfirmModal();
             } catch (err) {
-                console.error('Erro na manutenção do gestor:', err);
-                showToast(getFirestoreErrorMessage(err, 'Não foi possível concluir a ação.'), 'error');
+                console.error('Erro na ação do gestor:', err);
+                showToast(getFirestoreErrorMessage(err, 'Erro ao executar a ação no Firestore.'), 'error');
             } finally {
                 setButtonLoading(btn, false);
             }
@@ -3195,96 +3283,107 @@
         // =====================================================================
         async function simulateRewardTestClient(btn) {
             if (!ensureFirebaseReady()) return;
-            const testDigits = '41999990000';
-            const testPhone = '(41) 99999-0000';
+
+            const testId = '41999990000';
+            const testPhone = formatPhone(testId);
+            const todayKey = getLocalDateKey();
 
             try {
-                setButtonLoading(btn, true, 'Preparando teste...');
-                const clientRef = doc(db, 'clientes', testDigits);
-                const snap = await getDoc(clientRef);
+                setButtonLoading(btn, true, 'Preparando...');
+                const testRef = doc(db, 'clientes', testId);
+                const snap = await getDoc(testRef);
 
-                let clientData;
+                let testClientData;
                 if (snap.exists()) {
                     const prev = snap.data();
-                    clientData = {
+                    testClientData = {
                         ...prev,
                         cartao_atual: TOTAL_STAMPS,
-                        visitas_totais: Math.max(TOTAL_STAMPS, Number(prev.visitas_totais) || 0)
+                        visitas_totais: Math.max(TOTAL_STAMPS, Number(prev.visitas_totais) || TOTAL_STAMPS),
+                        ultima_visita: todayKey
                     };
-                    await updateDoc(clientRef, {
-                        cartao_atual: clientData.cartao_atual,
-                        visitas_totais: clientData.visitas_totais
+                    await updateDoc(testRef, {
+                        cartao_atual: testClientData.cartao_atual,
+                        visitas_totais: testClientData.visitas_totais,
+                        ultima_visita: todayKey
                     });
                 } else {
-                    clientData = {
-                        nome: 'Cliente Teste Encantado',
+                    testClientData = {
+                        nome: 'Cliente Teste (10/10)',
                         telefone: testPhone,
                         email: 'teste@cafeencantado.com',
                         data_nascimento: '1995-05-15',
-                        bairro_cidade: 'Curitiba, PR',
+                        cidade: 'Curitiba',
+                        bairro: 'Centro',
+                        bairro_cidade: 'Centro, Curitiba',
                         cartao_atual: TOTAL_STAMPS,
                         visitas_totais: TOTAL_STAMPS,
                         recompensas_resgatadas: 0,
                         vouchers_ativos: [],
-                        ultima_visita: getLocalDateKey(),
+                        ultima_visita: todayKey,
                         data_cadastro: new Date().toISOString()
                     };
-                    await setDoc(clientRef, clientData);
+                    await setDoc(testRef, testClientData);
                 }
 
                 closeManagerPanel();
                 switchTab('checkin');
-                document.getElementById('checkin-phone').value = clientData.telefone || testPhone;
-                renderLoyaltyCard({ id: testDigits, ...clientData }, 'checked-in');
-                showToast('Cartão 10/10 pronto! Clique em "Girar Roleta de Brindes".', 'success');
+                document.getElementById('checkin-phone').value = testPhone;
+                renderLoyaltyCard({ id: testId, ...testClientData }, 'checked-in');
+                showToast('Cartão de teste (10/10) pronto! Clique em "Girar Roleta de Brindes".', 'success');
             } catch (err) {
-                console.error(err);
-                showToast(getFirestoreErrorMessage(err, 'Erro ao criar cliente de teste.'), 'error');
+                console.error('Erro ao simular cliente de teste:', err);
+                showToast(getFirestoreErrorMessage(err, 'Erro ao preparar teste de resgate.'), 'error');
             } finally {
                 setButtonLoading(btn, false);
             }
         }
 
         async function simulateClientReadyReward(clientId) {
-            if (!ensureFirebaseReady()) return;
-            const client = managerClients.find((c) => c.id === clientId);
-            if (!client) return;
+            if (!ensureFirebaseReady() || !clientId) return;
+            const target = managerClients.find((c) => c.id === clientId);
+            if (!target) return;
 
             try {
-                const nextTotal = Math.max(TOTAL_STAMPS, Number(client.visitas_totais) || 0);
+                const nextTotal = Math.max(TOTAL_STAMPS, Number(target.visitas_totais) || 0);
                 await updateDoc(doc(db, 'clientes', clientId), {
                     cartao_atual: TOTAL_STAMPS,
                     visitas_totais: nextTotal
                 });
 
-                const updated = { ...client, cartao_atual: TOTAL_STAMPS, visitas_totais: nextTotal };
+                const updated = {
+                    ...target,
+                    cartao_atual: TOTAL_STAMPS,
+                    visitas_totais: nextTotal
+                };
+
                 closeManagerPanel();
                 switchTab('checkin');
                 document.getElementById('checkin-phone').value = updated.telefone || formatPhone(clientId);
                 renderLoyaltyCard(updated, 'checked-in');
                 showToast(`Cartão de ${updated.nome} ajustado para 10/10!`, 'success');
             } catch (err) {
-                console.error(err);
-                showToast(getFirestoreErrorMessage(err, 'Erro ao simular 10/10.'), 'error');
+                console.error('Erro ao simular 10/10:', err);
+                showToast(getFirestoreErrorMessage(err, 'Erro ao atualizar cartão para 10/10.'), 'error');
             }
         }
 
         function openClientCardFromManager(clientId) {
-            const client = managerClients.find((c) => c.id === clientId);
-            if (!client) return;
+            const target = managerClients.find((c) => c.id === clientId);
+            if (!target) return;
             closeManagerPanel();
             switchTab('checkin');
-            document.getElementById('checkin-phone').value = client.telefone || formatPhone(clientId);
-            renderLoyaltyCard(client, 'checked-in');
+            document.getElementById('checkin-phone').value = target.telefone || formatPhone(clientId);
+            renderLoyaltyCard(target, 'checked-in');
         }
 
         // =====================================================================
-        // 14. ROLETA ATUAL + EDITOR EXPANSÍVEL DE RECOMPENSAS
+        // 14. EDITOR EXPANSÍVEL DE RECOMPENSAS DA ROLETA
         // =====================================================================
         function renderManagerWheelPreview() {
             const previewEl = document.getElementById('manager-wheel-preview');
-            const countEl = document.getElementById('manager-prizes-count');
             const legendEl = document.getElementById('manager-wheel-legend');
+            const countEl = document.getElementById('manager-prizes-count');
 
             if (previewEl) {
                 previewEl.innerHTML = buildWheelSvgMarkup(wheelPrizes);
@@ -3294,12 +3393,54 @@
             }
             if (legendEl) {
                 legendEl.innerHTML = wheelPrizes.map((p) => `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-sand text-xs text-charcoal/85 shadow-2xs" title="${escapeHtml(p.fullTitle)}">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10" style="background-color:${p.bg}"></span>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-sand text-xs text-charcoal shadow-xs">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10" style="background-color: ${escapeHtml(p.bg)};"></span>
                         <span class="font-medium">${escapeHtml(p.label)}</span>
                     </span>
                 `).join('');
             }
+        }
+
+        function renderManagerPrizesEditorRows() {
+            const listEl = document.getElementById('manager-prizes-list');
+            if (!listEl) return;
+
+            listEl.innerHTML = draftManagerPrizes.map((prize, idx) => `
+                <div class="p-3 rounded-xl bg-cream/80 border border-sand flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold border border-black/10" style="background-color: ${escapeHtml(prize.bg)}; color: ${escapeHtml(prize.text)};">
+                            ${idx + 1}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-grow">
+                        <input
+                            type="text"
+                            value="${escapeHtml(prize.label)}"
+                            maxlength="24"
+                            placeholder="Texto curto na fatia (ex.: 10% OFF)"
+                            oninput="updateDraftPrizeField(${idx}, 'label', this.value)"
+                            class="w-full px-3 py-2 rounded-lg bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
+                        />
+                        <input
+                            type="text"
+                            value="${escapeHtml(prize.fullTitle)}"
+                            maxlength="90"
+                            placeholder="Descrição exibida ao ganhar"
+                            oninput="updateDraftPrizeField(${idx}, 'fullTitle', this.value)"
+                            class="w-full px-3 py-2 rounded-lg bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        onclick="removeManagerPrizeRow(${idx})"
+                        ${draftManagerPrizes.length <= 2 ? 'disabled' : ''}
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-35 disabled:cursor-not-allowed transition-colors shrink-0 self-end sm:self-center"
+                        title="Remover brinde"
+                    >
+                        Remover
+                    </button>
+                </div>
+            `).join('');
         }
 
         function togglePrizesEditor(forceOpen = null) {
@@ -3312,7 +3453,7 @@
             const shouldOpen = forceOpen !== null ? forceOpen : body.classList.contains('hidden');
             if (shouldOpen) {
                 draftManagerPrizes = wheelPrizes.map((p) => ({ ...p }));
-                renderManagerPrizesEditor();
+                renderManagerPrizesEditorRows();
                 body.classList.remove('hidden');
                 btn?.setAttribute('aria-expanded', 'true');
                 if (label) label.textContent = 'Fechar editor';
@@ -3325,82 +3466,40 @@
             }
         }
 
-        function renderManagerPrizesEditor() {
-            const listEl = document.getElementById('manager-prizes-list');
-            if (!listEl) return;
-
-            listEl.innerHTML = draftManagerPrizes.map((p, idx) => `
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-3 rounded-xl bg-cream/70 border border-sand">
-                    <div class="sm:col-span-4 flex items-center gap-2">
-                        <span class="w-3.5 h-3.5 rounded-full shrink-0 border border-black/10" style="background-color:${p.bg}"></span>
-                        <input
-                            type="text"
-                            value="${escapeHtml(p.label)}"
-                            maxlength="20"
-                            placeholder="Texto curto (fatia)"
-                            oninput="updateDraftPrize(${idx}, 'label', this.value)"
-                            class="w-full px-3 py-1.5 rounded-lg bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest"
-                        />
-                    </div>
-                    <div class="sm:col-span-7">
-                        <input
-                            type="text"
-                            value="${escapeHtml(p.fullTitle)}"
-                            maxlength="90"
-                            placeholder="Descrição completa do brinde"
-                            oninput="updateDraftPrize(${idx}, 'fullTitle', this.value)"
-                            class="w-full px-3 py-1.5 rounded-lg bg-white border border-sand text-xs text-charcoal focus:outline-none focus:border-forest"
-                        />
-                    </div>
-                    <div class="sm:col-span-1 flex justify-end">
-                        <button
-                            type="button"
-                            onclick="removeManagerPrizeRow(${idx})"
-                            ${draftManagerPrizes.length <= 2 ? 'disabled' : ''}
-                            class="w-7 h-7 rounded-full hover:bg-red-50 text-charcoal/45 hover:text-red-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-colors"
-                            title="Remover brinde"
-                            aria-label="Remover brinde"
-                        >
-                            &times;
-                        </button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function updateDraftPrize(idx, field, value) {
-            if (!draftManagerPrizes[idx]) return;
-            draftManagerPrizes[idx][field] = value;
+        function updateDraftPrizeField(index, field, value) {
+            if (!draftManagerPrizes[index]) return;
+            draftManagerPrizes[index][field] = value;
         }
 
         function addManagerPrizeRow() {
             if (draftManagerPrizes.length >= 10) {
-                showToast('O limite máximo é de 10 brindes na roleta.', 'warning');
+                showToast('O limite máximo é de 10 brindes na roleta.', 'info');
                 return;
             }
             const palette = WHEEL_COLOR_PALETTE[draftManagerPrizes.length % WHEEL_COLOR_PALETTE.length];
             draftManagerPrizes.push({
-                label: 'Novo Brinde',
-                fullTitle: 'Você ganhou um brinde especial!',
+                label: `Brinde ${draftManagerPrizes.length + 1}`,
+                fullTitle: 'Novo brinde especial do Café Encantado!',
                 bg: palette.bg,
                 text: palette.text
             });
-            renderManagerPrizesEditor();
+            renderManagerPrizesEditorRows();
         }
 
-        function removeManagerPrizeRow(idx) {
+        function removeManagerPrizeRow(index) {
             if (draftManagerPrizes.length <= 2) {
                 showToast('A roleta precisa ter pelo menos 2 brindes.', 'warning');
                 return;
             }
-            draftManagerPrizes.splice(idx, 1);
-            renderManagerPrizesEditor();
+            draftManagerPrizes.splice(index, 1);
+            draftManagerPrizes = normalizePrizesList(draftManagerPrizes);
+            renderManagerPrizesEditorRows();
         }
 
         function resetDefaultPrizes() {
             draftManagerPrizes = DEFAULT_WHEEL_PRIZES.map((p) => ({ ...p }));
-            renderManagerPrizesEditor();
-            showToast('Padrão restaurado no editor. Clique em "Salvar Recompensas" para aplicar.', 'info');
+            renderManagerPrizesEditorRows();
+            showToast('Brindes padrão carregados. Clique em "Salvar Recompensas" para aplicar.', 'info');
         }
 
         async function saveManagerPrizes(btn) {
@@ -3409,9 +3508,11 @@
             const cleaned = draftManagerPrizes
                 .map((p, idx) => {
                     const palette = WHEEL_COLOR_PALETTE[idx % WHEEL_COLOR_PALETTE.length];
+                    const label = String(p.label || '').trim();
+                    const fullTitle = String(p.fullTitle || '').trim() || label;
                     return {
-                        label: (p.label || '').trim(),
-                        fullTitle: (p.fullTitle || '').trim() || (p.label || '').trim(),
+                        label,
+                        fullTitle,
                         bg: palette.bg,
                         text: palette.text
                     };
@@ -3419,7 +3520,7 @@
                 .filter((p) => p.label.length > 0);
 
             if (cleaned.length < 2) {
-                showToast('Preencha pelo menos 2 brindes válidos.', 'warning');
+                showToast('Preencha pelo menos 2 brindes válidos antes de salvar.', 'warning');
                 return;
             }
 
@@ -3436,137 +3537,143 @@
                 togglePrizesEditor(false);
                 showToast('Recompensas da roleta atualizadas com sucesso!', 'success');
             } catch (err) {
-                console.error(err);
-                showToast(getFirestoreErrorMessage(err, 'Erro ao salvar recompensas.'), 'error');
+                console.error('Erro ao salvar recompensas:', err);
+                showToast(getFirestoreErrorMessage(err, 'Erro ao salvar recompensas da roleta.'), 'error');
             } finally {
                 setButtonLoading(btn, false);
             }
         }
 
         // =====================================================================
-        // 15. SINO DE NOTIFICAÇÕES DO GESTOR
+        // 15. SINO DE NOTIFICAÇÕES (ÁREA DO GESTOR)
         // =====================================================================
-        function getNewSignupClients() {
-            const now = new Date();
-            const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
-            const minKey = getLocalDateKey(sevenDaysAgo);
-
-            return managerClients
-                .filter((c) => {
-                    const regDateKey = (c.data_cadastro || '').slice(0, 10);
-                    const isRecent = regDateKey ? regDateKey >= minKey : (Number(c.visitas_totais) || 0) <= 1;
-                    return isRecent;
-                })
-                .sort((a, b) => (b.data_cadastro || '').localeCompare(a.data_cadastro || ''));
-        }
-
-        function buildManagerNotifications() {
-            const notifications = [];
+        function buildManagerNotificationsList() {
+            const items = [];
             const todayKey = getLocalDateKey();
 
-            const pendingNewClients = getNewSignupClients().filter((c) => !welcomedClientIds.has(c.id));
-            if (pendingNewClients.length > 0) {
-                notifications.push({
-                    title: `${pendingNewClients.length} novo(s) cadastro(s) aguardando boas-vindas`,
-                    desc: pendingNewClients.map((c) => c.nome).slice(0, 3).join(', '),
+            // 1. Novos cadastros ainda sem boas-vindas enviadas (últimos 7 dias)
+            const newPending = managerClients.filter((c) => {
+                const days = daysSinceDateKey((c.data_cadastro || '').slice(0, 10));
+                return days !== null && days <= 7 && !welcomedClientIds.has(c.id);
+            });
+            if (newPending.length > 0) {
+                items.push({
+                    id: `new_${newPending.length}`,
+                    title: `${newPending.length} novo(s) cadastro(s) recente(s)`,
+                    desc: `${newPending.slice(0, 2).map((c) => c.nome.split(' ')[0]).join(', ')}${newPending.length > 2 ? ' e outros' : ''} aguardando boas-vindas no WhatsApp.`,
+                    actionLabel: 'Ver novos cadastros',
                     actionTab: 'new',
-                    tone: 'forest'
+                    priority: true
                 });
             }
 
-            const birthdayToday = managerClients.filter((c) => isBirthdayToday(c.data_nascimento));
-            if (birthdayToday.length > 0) {
-                notifications.push({
-                    title: `${birthdayToday.length} aniversariante(s) hoje`,
-                    desc: birthdayToday.map((c) => c.nome).slice(0, 3).join(', '),
+            // 2. Aniversariantes de hoje
+            const bdayToday = managerClients.filter((c) => isBirthdayToday(c.data_nascimento));
+            if (bdayToday.length > 0) {
+                items.push({
+                    id: `bday_${bdayToday.length}`,
+                    title: `${bdayToday.length} aniversariante(s) hoje!`,
+                    desc: `${bdayToday.map((c) => c.nome.split(' ')[0]).join(', ')} fazem aniversário hoje.`,
+                    actionLabel: 'Enviar parabéns',
                     actionTab: 'birthday',
-                    tone: 'forest'
+                    priority: true
                 });
             }
 
-            const readyClients = managerClients.filter((c) => (Number(c.cartao_atual) || 0) >= TOTAL_STAMPS);
-            if (readyClients.length > 0) {
-                notifications.push({
-                    title: `${readyClients.length} cliente(s) prontos para girar (10/10)`,
-                    desc: readyClients.map((c) => c.nome).slice(0, 3).join(', '),
-                    actionTab: null,
-                    tone: 'espresso'
+            // 3. Clientes prontos (10/10)
+            const ready = managerClients.filter((c) => (Number(c.cartao_atual) || 0) >= TOTAL_STAMPS);
+            if (ready.length > 0) {
+                items.push({
+                    id: `ready_${ready.length}`,
+                    title: `${ready.length} cartão(ões) completo(s) (10/10)`,
+                    desc: `${ready.slice(0, 2).map((c) => c.nome.split(' ')[0]).join(', ')} já podem girar a Roleta Encantada.`,
+                    priority: true
                 });
             }
 
-            const voucherClients = managerClients.filter((c) => Array.isArray(c.vouchers_ativos) && c.vouchers_ativos.length > 0);
-            if (voucherClients.length > 0) {
-                notifications.push({
-                    title: `${voucherClients.length} cliente(s) com Vale-Brinde ativo`,
-                    desc: 'Envie um lembrete pelo WhatsApp para não esquecerem de usar.',
+            // 4. Vales-brinde ativos aguardando retirada
+            const withVouchers = managerClients.filter((c) => Array.isArray(c.vouchers_ativos) && c.vouchers_ativos.length > 0);
+            if (withVouchers.length > 0) {
+                items.push({
+                    id: `vouchers_${withVouchers.length}`,
+                    title: `${withVouchers.length} cliente(s) com Vale-Brinde ativo`,
+                    desc: 'Envie um lembrete pelo WhatsApp para virem resgatar na próxima visita.',
+                    actionLabel: 'Lembrar no WhatsApp',
                     actionTab: 'vouchers',
-                    tone: 'forest'
+                    priority: true
                 });
             }
 
+            // 5. Clientes em risco (30+ dias)
             const atRisk = managerClients.filter((c) => {
                 const days = daysSinceDateKey(c.ultima_visita);
                 return days !== null && days >= 30;
             });
             if (atRisk.length > 0) {
-                notifications.push({
+                items.push({
+                    id: `risk_${atRisk.length}`,
                     title: `${atRisk.length} cliente(s) há 30+ dias sem visitar`,
-                    desc: 'Use o Copiloto IA para enviar um convite de retorno.',
+                    desc: 'Vale disparar um convite acolhedor de retorno pelo Copiloto.',
+                    actionLabel: 'Abrir lista em risco',
                     actionTab: 'risk',
-                    tone: 'warning'
+                    priority: false
                 });
             }
 
-            const todayCheckins = managerHistory.filter((h) => h.tipo_evento === 'check-in' && h.data === todayKey).length;
-            notifications.push({
-                title: `${todayCheckins} check-in(s) registrado(s) hoje`,
-                desc: `Data: ${formatDateBrFromKey(todayKey)}`,
-                actionTab: null,
-                tone: 'info'
+            // 6. Resumo de check-ins de hoje
+            const todayCount = managerHistory.filter((h) => h.tipo_evento === 'check-in' && h.data === todayKey).length;
+            items.push({
+                id: `today_${todayCount}`,
+                title: `${todayCount} check-in(s) registrado(s) hoje`,
+                desc: todayCount > 0 ? 'Movimento sincronizado em tempo real com o Firestore.' : 'Ainda não houve check-ins hoje.',
+                priority: false
             });
 
-            return notifications;
+            return items;
         }
 
         function renderManagerNotifications() {
             const listEl = document.getElementById('manager-notifications-list');
             const badgeEl = document.getElementById('manager-notif-badge');
-            const subtitleEl = document.getElementById('manager-notif-subtitle');
+            const subEl = document.getElementById('manager-notif-subtitle');
             if (!listEl || !badgeEl) return;
 
-            const items = buildManagerNotifications();
-            const actionableCount = items.filter((i) => i.tone !== 'info').length;
-            latestNotifSignature = items.map((i) => `${i.title}:${i.desc}`).join('|');
+            const items = buildManagerNotificationsList();
+            const priorityItems = items.filter((i) => i.priority);
+            latestNotifSignature = priorityItems.map((i) => i.id).join('|');
 
-            const isUnread = actionableCount > 0 && latestNotifSignature !== managerReadNotifSignature;
-            if (isUnread) {
-                badgeEl.textContent = actionableCount;
+            const hasUnread = priorityItems.length > 0 && latestNotifSignature !== managerReadNotifSignature;
+            if (hasUnread) {
+                badgeEl.textContent = priorityItems.length;
                 badgeEl.classList.remove('hidden');
             } else {
                 badgeEl.classList.add('hidden');
             }
 
-            if (subtitleEl) {
-                subtitleEl.textContent = actionableCount > 0
-                    ? `${actionableCount} alerta(s) importante(s)`
-                    : 'Tudo tranquilo no momento';
+            if (subEl) {
+                subEl.textContent = priorityItems.length > 0
+                    ? `${priorityItems.length} alerta(s) prioritário(s)`
+                    : 'Tudo em dia por aqui';
             }
 
             listEl.innerHTML = items.map((item) => `
-                <div class="px-4 py-3 hover:bg-cream/60 transition-colors flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-xs font-semibold text-forest">${escapeHtml(item.title)}</p>
-                        <p class="text-[11px] text-charcoal/60 mt-0.5 leading-relaxed">${escapeHtml(item.desc)}</p>
+                <div class="p-4 hover:bg-cream/60 transition-colors">
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.priority ? 'bg-espresso' : 'bg-moss'}"></span>
+                        <div class="flex-grow">
+                            <p class="text-xs font-semibold text-charcoal">${escapeHtml(item.title)}</p>
+                            <p class="text-[11px] text-charcoal/60 mt-0.5 leading-relaxed">${escapeHtml(item.desc)}</p>
+                            ${item.actionTab ? `
+                                <button
+                                    type="button"
+                                    onclick="focusCopilotFromNotification('${item.actionTab}')"
+                                    class="mt-2 text-[11px] font-semibold text-forest hover:text-forestHover underline underline-offset-2"
+                                >
+                                    ${escapeHtml(item.actionLabel)} &rarr;
+                                </button>
+                            ` : ''}
+                        </div>
                     </div>
-                    ${item.actionTab ? `
-                        <button
-                            type="button"
-                            onclick="jumpToCopilotTab('${item.actionTab}')"
-                            class="text-[11px] font-medium text-forest hover:text-forestHover underline underline-offset-2 shrink-0"
-                        >
-                            Ver
-                        </button>
-                    ` : ''}
                 </div>
             `).join('');
         }
@@ -3583,44 +3690,42 @@
 
         function markNotificationsRead() {
             managerReadNotifSignature = latestNotifSignature;
-            document.getElementById('manager-notif-badge')?.classList.add('hidden');
+            renderManagerNotifications();
             showToast('Notificações marcadas como lidas.', 'info');
         }
 
-        function jumpToCopilotTab(tab) {
+        function focusCopilotFromNotification(tab) {
             document.getElementById('manager-notifications-popover')?.classList.add('hidden');
             switchCopilotTab(tab);
             document.getElementById('copilot-clients-list')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         // =====================================================================
-        // 16. COPILOTO DE OPERAÇÃO (IA GEMINI + MENSAGENS WHATSAPP)
+        // 16. COPILOTO DE OPERAÇÃO (IA GEMINI + WHATSAPP + AUTO BOAS-VINDAS)
         // =====================================================================
         function getActiveGeminiKey() {
-            const uiKey = (document.getElementById('gemini-key-input')?.value || '').trim();
-            const stored = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').trim();
-            return uiKey || stored || GEMINI_API_KEY;
+            const fromInput = (document.getElementById('gemini-key-input')?.value || '').trim();
+            const fromStorage = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').trim();
+            return fromInput || fromStorage || GEMINI_API_KEY.trim();
         }
 
         function saveGeminiApiKeyFromUI() {
             const val = (document.getElementById('gemini-key-input')?.value || '').trim();
             if (!val) {
                 localStorage.removeItem(GEMINI_STORAGE_KEY);
-                showToast('Chave Gemini removida do navegador.', 'info');
+                showToast('Chave Gemini removida deste navegador.', 'info');
                 return;
             }
             localStorage.setItem(GEMINI_STORAGE_KEY, val);
-            showToast('Chave da API Gemini salva neste navegador.', 'success');
+            showToast('Chave da API Gemini salva localmente com sucesso!', 'success');
         }
 
         async function callGeminiText(prompt) {
             const apiKey = getActiveGeminiKey();
-            if (!apiKey) {
-                throw new Error('NO_GEMINI_KEY');
-            }
+            if (!apiKey) return null;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const res = await fetch(url, {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const resp = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -3629,14 +3734,12 @@
                 })
             });
 
-            if (!res.ok) {
-                throw new Error(`GEMINI_HTTP_${res.status}`);
+            if (!resp.ok) {
+                throw new Error(`Gemini HTTP ${resp.status}`);
             }
 
-            const data = await res.json();
-            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (!text) throw new Error('GEMINI_EMPTY');
-            return text.trim();
+            const data = await resp.json();
+            return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
         }
 
         async function analyzeWeekWithAI() {
@@ -3647,9 +3750,9 @@
 
             const now = new Date();
             const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-            const minKey = getLocalDateKey(sevenDaysAgo);
+            const cutoffKey = getLocalDateKey(sevenDaysAgo);
 
-            const weekEvents = managerHistory.filter((h) => (h.data || '') >= minKey);
+            const weekEvents = managerHistory.filter((h) => (h.data || '') >= cutoffKey);
             const weekCheckins = weekEvents.filter((h) => h.tipo_evento === 'check-in');
             const weekRedemptions = weekEvents.filter((h) => h.tipo_evento === 'resgate');
 
@@ -3667,94 +3770,100 @@
                 else byShift.Noite++;
             });
 
-            const newClientsWeek = managerClients.filter((c) => (c.data_cadastro || '').slice(0, 10) >= minKey).length;
-            const returningWeek = Math.max(0, weekCheckins.length - newClientsWeek);
+            const newClientsWeek = managerClients.filter((c) => ((c.data_cadastro || '').slice(0, 10)) >= cutoffKey).length;
+            const recurringClientsWeek = Math.max(0, new Set(weekCheckins.map((e) => cleanPhone(e.telefone))).size - newClientsWeek);
+
+            const summaryObj = {
+                periodo: `${formatDateBrFromKey(cutoffKey)} a ${formatDateBrFromKey(getLocalDateKey(now))}`,
+                checkins_semana: weekCheckins.length,
+                resgates_semana: weekRedemptions.length,
+                clientes_novos: newClientsWeek,
+                clientes_recorrentes: recurringClientsWeek,
+                por_dia_semana: byWeekday,
+                por_turno: byShift
+            };
 
             try {
-                setButtonLoading(btn, true, 'Analisando semana...');
+                setButtonLoading(btn, true, 'Analisando...');
+                let actions = null;
 
-                let actions = [];
-                let sourceLabel = 'Análise gerada via Gemini IA';
-
-                try {
-                    const prompt = `Você é um consultor de operações para a cafeteria temática "Café Encantado".
-Analise estes dados reais dos últimos 7 dias:
-- Check-ins na semana: ${weekCheckins.length}
-- Clientes novos: ${newClientsWeek} | Visitas recorrentes: ${returningWeek}
-- Resgates de brindes: ${weekRedemptions.length}
-- Check-ins por dia da semana: ${JSON.stringify(byWeekday)}
-- Check-ins por turno: ${JSON.stringify(byShift)}
-
-Responda EXATAMENTE em JSON válido com um array de 3 objetos no formato:
-[{"titulo":"Título curto","acao":"Ação prática e específica em 1 ou 2 frases curtas"}]
-Sem markdown, sem texto extra fora do JSON.`;
-
-                    const raw = await callGeminiText(prompt);
-                    const cleanedJson = raw.replace(/```json|```/g, '').trim();
-                    const parsed = JSON.parse(cleanedJson);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        actions = parsed.slice(0, 3);
+                if (getActiveGeminiKey()) {
+                    const prompt = `Você é o copiloto de operação da cafeteria "Café Encantado". Analise os dados reais dos últimos 7 dias abaixo e retorne EXATAMENTE um JSON válido no formato: [{"titulo": "...", "acao": "..."}, {"titulo": "...", "acao": "..."}, {"titulo": "...", "acao": "..."}]. Seja prático, direto e cite números reais dos dados.\n\nDados:\n${JSON.stringify(summaryObj)}`;
+                    const rawText = await callGeminiText(prompt);
+                    if (rawText) {
+                        const match = rawText.match(/\[[\s\S]*\]/);
+                        if (match) {
+                            const parsed = JSON.parse(match[0]);
+                            if (Array.isArray(parsed) && parsed.length > 0) {
+                                actions = parsed.slice(0, 3);
+                            }
+                        }
                     }
-                } catch (aiErr) {
-                    // Fallback inteligente local caso a chave Gemini não esteja configurada
-                    sourceLabel = aiErr.message === 'NO_GEMINI_KEY'
-                        ? 'Resumo local (adicione sua chave Gemini no Copiloto para análise personalizada por IA)'
-                        : 'Resumo local (fallback automático)';
+                }
 
+                // Fallback inteligente local caso não haja chave Gemini configurada
+                if (!actions) {
                     const sortedDays = Object.entries(byWeekday).sort((a, b) => a[1] - b[1]);
-                    const quietestDay = sortedDays[0]?.[0] || 'Quarta-feira';
-                    const sortedShifts = Object.entries(byShift).sort((a, b) => a[1] - b[1]);
-                    const quietestShift = sortedShifts[0]?.[0] || 'Tarde';
+                    const slowestDay = sortedDays[0]?.[0] || 'Quarta-feira';
+                    const busiestDay = sortedDays[sortedDays.length - 1]?.[0] || 'Sábado';
+                    const peakShift = Object.entries(byShift).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Tarde';
 
                     actions = [
                         {
-                            titulo: `Impulsionar ${quietestDay}`,
-                            acao: `${quietestDay} teve o menor volume de check-ins (${sortedDays[0]?.[1] || 0}). Vale testar um mimo extra ou check-in em dobro no turno da ${quietestShift.toLowerCase()}.`
+                            titulo: `Impulsionar ${slowestDay}`,
+                            acao: `${slowestDay} teve o menor volume da semana (${sortedDays[0]?.[1] || 0} check-ins). Vale testar uma ação de "selo em dobro" ou combo café + bolo nesse dia.`
                         },
                         {
-                            titulo: 'Ativar clientes quase nos 10 pontos',
-                            acao: `Você registrou ${weekCheckins.length} check-ins e ${newClientsWeek} novos cadastros nos últimos 7 dias. Use o Copiloto de WhatsApp para convidar quem está a 1 ou 2 visitas da roleta.`
+                            titulo: `Aproveitar pico da ${peakShift.toLowerCase()}`,
+                            acao: `O turno da ${peakShift.toLowerCase()} concentrou mais movimento (${byShift[peakShift]} check-ins), especialmente em ${busiestDay}. Reforce o lembrete do QR Code de check-in no balcão nesse horário.`
                         },
                         {
-                            titulo: 'Converter Vales-Brinde em novas visitas',
-                            acao: `Houve ${weekRedemptions.length} resgate(s) na semana. Lembre clientes com Vale-Brinde ativo pelo WhatsApp para aumentarem o ticket médio no retorno.`
+                            titulo: 'Converter novos em recorrentes',
+                            acao: `Tivemos ${newClientsWeek} novo(s) cadastro(s) e ${weekRedemptions.length} resgate(s) nos últimos 7 dias. Use o Copiloto abaixo para enviar boas-vindas e ativar a segunda visita.`
                         }
                     ];
                 }
 
-                metaEl.textContent = `${sourceLabel} • Base: ${weekCheckins.length} check-in(s) e ${weekRedemptions.length} resgate(s) nos últimos 7 dias.`;
+                metaEl.textContent = `Base analisada (${summaryObj.periodo}): ${summaryObj.checkins_semana} check-in(s), ${summaryObj.clientes_novos} novo(s) cliente(s) e ${summaryObj.resgates_semana} resgate(s)${getActiveGeminiKey() ? ' • Gerado via Gemini' : ' • Análise local (adicione sua chave Gemini para insights avançados)'}.`;
+
                 cardsEl.innerHTML = actions.map((item, idx) => `
-                    <div class="p-4 rounded-xl bg-cream/85 border border-sand space-y-1.5">
+                    <div class="p-4 rounded-xl bg-cream/85 border border-sand flex flex-col gap-1.5">
                         <div class="flex items-center gap-2">
                             <span class="w-5 h-5 rounded-full bg-forest text-cream text-[11px] font-semibold flex items-center justify-center shrink-0">${idx + 1}</span>
                             <h4 class="text-xs font-semibold text-forest">${escapeHtml(item.titulo || `Ação ${idx + 1}`)}</h4>
                         </div>
-                        <p class="text-xs text-charcoal/75 leading-relaxed">${escapeHtml(item.acao || '')}</p>
+                        <p class="text-xs text-charcoal/70 leading-relaxed">${escapeHtml(item.acao || '')}</p>
                     </div>
                 `).join('');
 
                 resultsBox.classList.remove('hidden');
+            } catch (err) {
+                console.error('Erro na análise semanal IA:', err);
+                showToast('Não foi possível consultar a API do Gemini agora. Verifique a chave ou tente novamente.', 'warning');
             } finally {
                 setButtonLoading(btn, false);
             }
         }
 
+        function toggleAutoWelcome(checkboxEl) {
+            autoWelcomeEnabled = Boolean(checkboxEl.checked);
+            localStorage.setItem(AUTO_WELCOME_STORAGE_KEY, String(autoWelcomeEnabled));
+            showToast(
+                autoWelcomeEnabled
+                    ? 'Disparo automático de boas-vindas ativado para novos cadastros.'
+                    : 'Disparo automático de boas-vindas pausado.',
+                'info'
+            );
+        }
+
         function switchCopilotTab(tab) {
             activeCopilotTab = tab;
-
-            const tabs = [
-                { id: 'new', btnId: 'copilot-tab-new', badgeId: 'badge-count-new' },
-                { id: 'risk', btnId: 'copilot-tab-risk', badgeId: 'badge-count-risk' },
-                { id: 'birthday', btnId: 'copilot-tab-birthday', badgeId: 'badge-count-birthday' },
-                { id: 'vouchers', btnId: 'copilot-tab-vouchers', badgeId: 'badge-count-vouchers' }
-            ];
-
-            tabs.forEach(({ id, btnId, badgeId }) => {
-                const btn = document.getElementById(btnId);
-                const badge = document.getElementById(badgeId);
+            const tabs = ['new', 'risk', 'birthday', 'vouchers'];
+            tabs.forEach((t) => {
+                const btn = document.getElementById(`copilot-tab-${t}`);
+                const badge = document.getElementById(`badge-count-${t}`);
                 if (!btn || !badge) return;
-
-                if (id === tab) {
+                if (t === tab) {
                     btn.className = 'px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all bg-forest text-cream shadow-sm inline-flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30';
                     badge.className = 'px-1.5 py-0.5 rounded-full bg-white/20 text-cream text-[10px] font-semibold';
                 } else {
@@ -3762,248 +3871,294 @@ Sem markdown, sem texto extra fora do JSON.`;
                     badge.className = 'px-1.5 py-0.5 rounded-full bg-forest/10 text-forest text-[10px] font-semibold';
                 }
             });
-
             renderCopilotLists();
-        }
-
-        function toggleAutoWelcome(checkboxEl) {
-            autoWelcomeEnabled = Boolean(checkboxEl.checked);
-            try {
-                localStorage.setItem(AUTO_WELCOME_STORAGE_KEY, String(autoWelcomeEnabled));
-            } catch (err) {
-                console.warn(err);
-            }
-            showToast(
-                autoWelcomeEnabled
-                    ? 'Disparo automático de boas-vindas ativado para novos cadastros.'
-                    : 'Disparo automático pausado (você ainda pode enviar manualmente na aba Novos Cadastros).',
-                'info'
-            );
-        }
-
-        async function triggerAutoWelcomeForNewClient(client) {
-            if (!client) return;
-            const panelVisible = !document.getElementById('manager-panel')?.classList.contains('hidden');
-            if (!panelVisible) return;
-
-            showToast(`Novo cadastro detectado: ${client.nome || 'Cliente'}! Preparando boas-vindas...`, 'success');
-            const remaining = Math.max(0, TOTAL_STAMPS - (Number(client.cartao_atual) || 0));
-
-            await openWhatsappGeneratorModal({
-                clientId: client.id,
-                name: client.nome || 'Cliente',
-                phone: client.telefone || client.id,
-                meta: `${client.telefone || formatPhone(client.id)} • Novo cadastro detectado agora`,
-                context: 'first',
-                remaining
-            });
-        }
-
-        function handleQuickClientNameInput(rawValue) {
-            const dropdown = document.getElementById('copilot-name-suggestions');
-            const phoneInput = document.getElementById('copilot-test-phone');
-            const hintEl = document.getElementById('copilot-autofill-hint');
-            const query = normalizeSearchText(rawValue);
-
-            if (!dropdown) return;
-
-            if (!query) {
-                selectedQuickClient = null;
-                dropdown.classList.add('hidden');
-                dropdown.innerHTML = '';
-                if (hintEl) hintEl.textContent = 'Digite o nome para preencher o número';
-                return;
-            }
-
-            const matches = managerClients.filter((c) => {
-                const normName = normalizeSearchText(c.nome || '');
-                const normPhone = cleanPhone(c.telefone || c.id);
-                return normName.includes(query) || (cleanPhone(rawValue) && normPhone.includes(cleanPhone(rawValue)));
-            }).slice(0, 6);
-
-            // Se houver correspondência exata do nome (ou único resultado muito próximo), já preenche o número automaticamente
-            const exactMatch = matches.find((c) => normalizeSearchText(c.nome || '') === query);
-            if (exactMatch) {
-                selectedQuickClient = exactMatch;
-                if (phoneInput) phoneInput.value = exactMatch.telefone || formatPhone(exactMatch.id);
-                if (hintEl) hintEl.textContent = `Cliente encontrado (${exactMatch.cartao_atual || 0}/${TOTAL_STAMPS} pontos)`;
-            } else {
-                selectedQuickClient = null;
-                if (hintEl) hintEl.textContent = matches.length > 0 ? 'Selecione o cliente na lista' : 'Nenhum cliente com esse nome';
-            }
-
-            if (matches.length === 0) {
-                dropdown.classList.add('hidden');
-                dropdown.innerHTML = '';
-                return;
-            }
-
-            dropdown.innerHTML = matches.map((c) => `
-                <button
-                    type="button"
-                    onclick="selectQuickClientSuggestion('${escapeHtml(c.id)}')"
-                    class="w-full px-3 py-2 text-left hover:bg-sageSoft/70 transition-colors flex items-center justify-between gap-2"
-                >
-                    <div class="min-w-0">
-                        <p class="text-xs font-semibold text-forest truncate">${escapeHtml(c.nome || 'Sem nome')}</p>
-                        <p class="text-[11px] text-charcoal/55">${escapeHtml(c.telefone || formatPhone(c.id))}</p>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full bg-cream border border-sand text-[10px] font-medium text-forest shrink-0">
-                        ${Number(c.cartao_atual) || 0}/${TOTAL_STAMPS}
-                    </span>
-                </button>
-            `).join('');
-            dropdown.classList.remove('hidden');
-        }
-
-        function selectQuickClientSuggestion(clientId) {
-            const client = managerClients.find((c) => c.id === clientId);
-            const nameInput = document.getElementById('copilot-test-name');
-            const phoneInput = document.getElementById('copilot-test-phone');
-            const hintEl = document.getElementById('copilot-autofill-hint');
-            const dropdown = document.getElementById('copilot-name-suggestions');
-
-            if (!client) return;
-            selectedQuickClient = client;
-
-            if (nameInput) nameInput.value = client.nome || '';
-            if (phoneInput) phoneInput.value = client.telefone || formatPhone(client.id);
-            if (hintEl) hintEl.textContent = `Número preenchido • ${client.cartao_atual || 0}/${TOTAL_STAMPS} pontos`;
-            if (dropdown) dropdown.classList.add('hidden');
         }
 
         function renderCopilotLists() {
             const listEl = document.getElementById('copilot-clients-list');
             if (!listEl) return;
 
-            const newClients = getNewSignupClients();
-            const pendingNewCount = newClients.filter((c) => !welcomedClientIds.has(c.id)).length;
-            const riskClients = managerClients.filter((c) => {
-                const d = daysSinceDateKey(c.ultima_visita);
-                return d !== null && d >= 30;
+            const newClients = managerClients.filter((c) => {
+                const days = daysSinceDateKey((c.data_cadastro || '').slice(0, 10));
+                return days !== null && days <= 7;
             });
-            const birthdayClients = managerClients.filter((c) => isBirthdayThisMonth(c.data_nascimento));
-            const voucherClients = managerClients.filter((c) => Array.isArray(c.vouchers_ativos) && c.vouchers_ativos.length > 0);
 
-            const badgeNew = document.getElementById('badge-count-new');
-            if (badgeNew) badgeNew.textContent = pendingNewCount;
-            document.getElementById('badge-count-risk').textContent = riskClients.length;
-            document.getElementById('badge-count-birthday').textContent = birthdayClients.length;
-            document.getElementById('badge-count-vouchers').textContent = voucherClients.length;
+            const riskClients = managerClients.filter((c) => {
+                const days = daysSinceDateKey(c.ultima_visita);
+                return days !== null && days >= 30;
+            });
 
-            const list =
-                activeCopilotTab === 'new' ? newClients :
-                activeCopilotTab === 'risk' ? riskClients :
-                activeCopilotTab === 'birthday' ? birthdayClients :
-                voucherClients;
+            const bdayClients = managerClients.filter((c) => isBirthdayThisMonth(c.data_nascimento));
 
-            if (list.length === 0) {
-                const emptyText =
-                    activeCopilotTab === 'new' ? 'Nenhum novo cadastro nos últimos 7 dias.' :
-                    activeCopilotTab === 'risk' ? 'Nenhum cliente em risco (30+ dias sem visita) no momento.' :
-                    activeCopilotTab === 'birthday' ? 'Nenhum aniversariante encontrado neste mês.' :
-                    'Nenhum cliente com Vale-Brinde pendente no momento.';
-                listEl.innerHTML = `<p class="text-xs text-charcoal/50 py-6 text-center bg-cream/60 rounded-xl border border-sand/70">${emptyText}</p>`;
+            const voucherClients = managerClients.filter(
+                (c) => Array.isArray(c.vouchers_ativos) && c.vouchers_ativos.length > 0
+            );
+
+            const bNew = document.getElementById('badge-count-new');
+            const bRisk = document.getElementById('badge-count-risk');
+            const bBday = document.getElementById('badge-count-birthday');
+            const bVouch = document.getElementById('badge-count-vouchers');
+
+            if (bNew) bNew.textContent = newClients.length;
+            if (bRisk) bRisk.textContent = riskClients.length;
+            if (bBday) bBday.textContent = bdayClients.length;
+            if (bVouch) bVouch.textContent = voucherClients.length;
+
+            let activeList = [];
+            let emptyMsg = 'Nenhum cliente nesta lista no momento.';
+            let contextKey = activeCopilotTab;
+
+            if (activeCopilotTab === 'new') {
+                activeList = newClients;
+                contextKey = 'first';
+                emptyMsg = 'Nenhum cadastro novo nos últimos 7 dias.';
+            } else if (activeCopilotTab === 'risk') {
+                activeList = riskClients;
+                emptyMsg = 'Ótima notícia! Nenhum cliente há mais de 30 dias sem visitar.';
+            } else if (activeCopilotTab === 'birthday') {
+                activeList = bdayClients;
+                emptyMsg = 'Nenhum aniversariante cadastrado neste mês.';
+            } else if (activeCopilotTab === 'vouchers') {
+                activeList = voucherClients;
+                emptyMsg = 'Nenhum cliente com Vale-Brinde pendente de retirada.';
+            }
+
+            if (activeList.length === 0) {
+                listEl.innerHTML = `
+                    <div class="p-6 rounded-xl bg-cream/60 border border-dashed border-sand text-center text-xs text-charcoal/55">
+                        ${escapeHtml(emptyMsg)}
+                    </div>
+                `;
                 return;
             }
 
-            listEl.innerHTML = list.map((c) => {
+            listEl.innerHTML = activeList.map((c) => {
                 const remaining = Math.max(0, TOTAL_STAMPS - (Number(c.cartao_atual) || 0));
+                const daysAway = daysSinceDateKey(c.ultima_visita);
                 const alreadyWelcomed = welcomedClientIds.has(c.id);
-                const contextToUse = activeCopilotTab === 'new' ? 'first' : activeCopilotTab;
-                const meta =
-                    activeCopilotTab === 'new'
-                        ? `Cadastrado em ${c.data_cadastro ? formatTimestamp(c.data_cadastro) : formatDateBrFromKey(c.ultima_visita)} • ${c.telefone || formatPhone(c.id)}`
-                        : activeCopilotTab === 'risk'
-                            ? `Última visita há ${daysSinceDateKey(c.ultima_visita)} dias • Faltam ${remaining} ponto(s)`
-                            : activeCopilotTab === 'birthday'
-                                ? `Nascimento: ${formatDateBrFromKey(c.data_nascimento)} • ${c.cartao_atual || 0}/10 pontos`
-                                : `Vale ativo: ${(c.vouchers_ativos[0]?.premio || 'Brinde Especial')}`;
+                const safeId = escapeHtml(c.id);
+
+                let detailText = `${Number(c.cartao_atual) || 0}/10 selos`;
+                if (activeCopilotTab === 'new') {
+                    detailText = `Cadastrado em ${formatTimestamp(c.data_cadastro)} • ${alreadyWelcomed ? 'Boas-vindas enviada' : 'Novo'}`;
+                } else if (activeCopilotTab === 'risk') {
+                    detailText = `Há ${daysAway} dias sem visitar • Faltam ${remaining} ponto(s)`;
+                } else if (activeCopilotTab === 'birthday') {
+                    detailText = `Aniversário: ${formatDateBrFromKey(c.data_nascimento).slice(0, 5)} • ${Number(c.cartao_atual) || 0}/10 selos`;
+                } else if (activeCopilotTab === 'vouchers') {
+                    const firstVoucher = c.vouchers_ativos?.[0]?.premio || 'Brinde Especial';
+                    detailText = `Vale ativo: ${firstVoucher}`;
+                }
 
                 return `
-                    <div class="p-3.5 rounded-xl bg-cream/70 border border-sand flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="p-3.5 rounded-xl bg-cream/75 border border-sand flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <div class="flex items-center gap-2 flex-wrap">
-                                <p class="text-xs font-semibold text-forest">${escapeHtml(c.nome || 'Cliente')}</p>
-                                ${activeCopilotTab === 'new' && alreadyWelcomed ? `
-                                    <span class="px-2 py-0.5 rounded-full bg-sageSoft border border-moss/30 text-[10px] font-medium text-forest">
-                                        Boas-vindas enviada
-                                    </span>
-                                ` : ''}
+                                <p class="text-xs font-semibold text-charcoal">${escapeHtml(c.nome || 'Cliente')}</p>
                                 ${activeCopilotTab === 'new' && !alreadyWelcomed ? `
-                                    <span class="px-2 py-0.5 rounded-full bg-espresso text-cream text-[10px] font-medium">
-                                        Novo
-                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full bg-forest text-cream text-[10px] font-semibold">Novo</span>
                                 ` : ''}
                             </div>
-                            <p class="text-[11px] text-charcoal/60 mt-0.5">${escapeHtml(meta)}</p>
+                            <p class="text-[11px] text-charcoal/60 mt-0.5">${escapeHtml(c.telefone || formatPhone(c.id))} • ${escapeHtml(detailText)}</p>
                         </div>
                         <button
                             type="button"
-                            onclick="generateClientWhatsappMessage('${escapeHtml(c.id)}', '${contextToUse}', this)"
-                            class="px-3.5 py-2 rounded-full bg-forest hover:bg-forestHover disabled:opacity-60 text-cream text-xs font-medium transition-colors shrink-0 inline-flex items-center justify-center gap-1.5"
+                            onclick="openWhatsappGeneratorModal('${safeId}', '${contextKey}', this)"
+                            class="px-3.5 py-2 rounded-full bg-white hover:bg-sageSoft border border-moss/40 text-forest text-xs font-medium transition-colors shrink-0"
                         >
-                            <span>${activeCopilotTab === 'new' ? (alreadyWelcomed ? 'Reenviar Boas-Vindas' : 'Enviar Boas-Vindas') : 'Gerar Mensagem IA'}</span>
+                            Gerar mensagem
                         </button>
                     </div>
                 `;
             }).join('');
         }
 
-        function buildFallbackWhatsappMessage({ name, context, remaining = 2, voucherTitle = '' }) {
-            const first = (name || 'Cliente').split(' ')[0];
-            if (context === 'birthday') {
-                return `Olá, ${first}! Feliz aniversário! Aqui no Café Encantado queremos celebrar o seu dia com um café fresquinho e muito carinho. Passa por aqui este mês para aproveitar!`;
+        function handleQuickClientNameInput(value) {
+            const box = document.getElementById('copilot-name-suggestions');
+            const hint = document.getElementById('copilot-autofill-hint');
+            if (!box) return;
+
+            const term = normalizeSearchText(value);
+            selectedQuickClient = null;
+
+            if (!term) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                if (hint) hint.textContent = 'Digite o nome para preencher o número';
+                return;
             }
-            if (context === 'vouchers') {
-                return `Olá, ${first}! Passando para lembrar que o seu Vale-Brinde (${voucherTitle || 'prêmio da Roleta Encantada'}) está guardado te esperando aqui no Café Encantado. Vem aproveitar na sua próxima visita!`;
+
+            const matches = managerClients
+                .filter((c) => normalizeSearchText(c.nome || '').includes(term))
+                .slice(0, 6);
+
+            if (matches.length === 0) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                if (hint) hint.textContent = 'Cliente não encontrado (pode digitar o número)';
+                return;
             }
-            if (context === 'almost') {
-                return `Olá, ${first}! Falta bem pouquinho para você girar a Roleta Encantada aqui no Café Encantado — restam apenas ${remaining} ponto(s) no seu cartão! Vem tomar um café com a gente.`;
-            }
-            if (context === 'vip') {
-                return `Olá, ${first}! Passando para agradecer por fazer parte da história do Café Encantado como cliente VIP. Seu lugar especial e um café fresquinho estão sempre te esperando por aqui!`;
-            }
-            if (context === 'first' || context === 'new') {
-                return `Olá, ${first}! Que alegria ter você no Clube de Fidelidade do Café Encantado! Seu primeiro ponto já está garantido — faltam ${remaining} visita(s) para girar nossa Roleta de Brindes. Até logo!`;
-            }
-            return `Olá, ${first}! Sentimos sua falta aqui no Café Encantado! Faltam apenas ${remaining} ponto(s) no seu cartão fidelidade para girar a Roleta de Brindes. Passa por aqui para um café fresquinho!`;
+
+            box.innerHTML = matches.map((c) => `
+                <button
+                    type="button"
+                    onclick="selectQuickClient('${escapeHtml(c.id)}')"
+                    class="w-full px-3 py-2 text-left hover:bg-sageSoft/70 transition-colors flex items-center justify-between gap-2"
+                >
+                    <span class="text-xs font-medium text-charcoal truncate">${escapeHtml(c.nome)}</span>
+                    <span class="text-[11px] text-forest/70 shrink-0">${escapeHtml(c.telefone || formatPhone(c.id))}</span>
+                </button>
+            `).join('');
+            box.classList.remove('hidden');
         }
 
-        async function openWhatsappGeneratorModal({ clientId = null, name, phone, meta, context, remaining = 2, voucherTitle = '' }, btn) {
-            try {
-                if (btn) setButtonLoading(btn, true, 'Gerando...');
+        function selectQuickClient(clientId) {
+            const client = managerClients.find((c) => c.id === clientId);
+            if (!client) return;
 
-                let message = '';
-                try {
-                    const prompt = `Escreva uma mensagem curta (2 a 3 frases), calorosa e natural para WhatsApp em nome da cafeteria "Café Encantado" (tema acolhedor e levemente mágico, sem exageros).
-Cliente: ${name}
-Cenário: ${context}
-Pontos faltantes para completar o cartão de 10: ${remaining}
-Vale-brinde ativo (se houver): ${voucherTitle || 'nenhum'}
+            selectedQuickClient = client;
+            const nameInput = document.getElementById('copilot-test-name');
+            const phoneInput = document.getElementById('copilot-test-phone');
+            const box = document.getElementById('copilot-name-suggestions');
+            const hint = document.getElementById('copilot-autofill-hint');
+
+            if (nameInput) nameInput.value = client.nome || '';
+            if (phoneInput) phoneInput.value = client.telefone || formatPhone(client.id);
+            if (box) box.classList.add('hidden');
+            if (hint) hint.textContent = `Encontrado • ${Number(client.cartao_atual) || 0}/10 selos`;
+        }
+
+        function buildFallbackWhatsappMessage(client, context) {
+            const firstName = (client.nome || 'Cliente').split(' ')[0];
+            const card = Number(client.cartao_atual) || 0;
+            const remaining = Math.max(0, TOTAL_STAMPS - card);
+            const redemptions = Number(client.recompensas_resgatadas) || 0;
+            const voucherName = client.vouchers_ativos?.[0]?.premio || 'seu brinde especial';
+
+            if (context === 'first') {
+                return `Olá, ${firstName}! Que alegria ter você no Clube de Fidelidade do Café Encantado. Seu primeiro selo (1/10) já está garantido! Esperamos você em breve para o próximo café quentinho.`;
+            }
+            if (context === 'almost') {
+                return `Oi, ${firstName}! Passando para avisar que faltam só ${remaining || 2} ponto(s) no seu cartão do Café Encantado para você girar a nossa Roleta Encantada de brindes. Vem tomar um café com a gente!`;
+            }
+            if (context === 'birthday') {
+                return `Feliz Aniversário, ${firstName}! Toda a equipe do Café Encantado deseja um dia mágico e cheio de bons momentos. Venha celebrar com a gente — seu cartão fidelidade (${card}/10) está te esperando!`;
+            }
+            if (context === 'vip') {
+                return `Olá, ${firstName}! Você já completou ${Math.max(3, redemptions)} cartões no Café Encantado e é um dos nossos clientes mais especiais. Muito obrigado por fazer parte da nossa história!`;
+            }
+            if (context === 'vouchers') {
+                return `Oi, ${firstName}! Lembrete carinhoso do Café Encantado: você tem um Vale-Brinde ativo (${voucherName}) esperando por você! É só mostrar seu cadastro no balcão na sua próxima visita.`;
+            }
+            return `Oi, ${firstName}! Estamos com saudades de você por aqui no Café Encantado. Seu cartão fidelidade está em ${card}/10 — faltam apenas ${remaining} visita(s) para girar a Roleta Encantada. Que tal passar para um café essa semana?`;
+        }
+
+        function updateWhatsappModalLink() {
+            const textarea = document.getElementById('ai-wa-textarea');
+            const link = document.getElementById('ai-wa-open-link');
+            if (!textarea || !link) return;
+            const digits = cleanPhone(activeWaPhoneClean);
+            const encoded = encodeURIComponent(textarea.value || '');
+            link.href = digits ? `https://wa.me/55${digits}?text=${encoded}` : '#';
+        }
+
+        async function openWhatsappGeneratorModal(clientOrId, context = 'risk', triggerBtn = null) {
+            const client = typeof clientOrId === 'string'
+                ? managerClients.find((c) => c.id === clientOrId)
+                : clientOrId;
+
+            if (!client) {
+                showToast('Cliente não encontrado.', 'warning');
+                return;
+            }
+
+            try {
+                if (triggerBtn) setButtonLoading(triggerBtn, true, 'Gerando...');
+
+                let messageText = null;
+                if (getActiveGeminiKey()) {
+                    const remaining = Math.max(0, TOTAL_STAMPS - (Number(client.cartao_atual) || 0));
+                    const voucherName = client.vouchers_ativos?.[0]?.premio || '';
+                    const prompt = `Escreva uma mensagem curta, calorosa e elegante para WhatsApp da cafeteria "Café Encantado" (sem emojis exagerados, máximo 3 frases, em português do Brasil).
+Cliente: ${client.nome}
+Situação: ${context}
+Cartão atual: ${Number(client.cartao_atual) || 0}/10 (faltam ${remaining} pontos)
+Vale-brinde ativo: ${voucherName || 'nenhum'}
 Retorne apenas o texto pronto da mensagem, sem aspas.`;
-                    message = await callGeminiText(prompt);
-                } catch {
-                    message = buildFallbackWhatsappMessage({ name, context, remaining, voucherTitle });
+                    try {
+                        messageText = await callGeminiText(prompt);
+                    } catch (err) {
+                        console.warn('Fallback local para WhatsApp:', err);
+                    }
                 }
 
-                activeWaClientId = clientId;
+                if (!messageText) {
+                    messageText = buildFallbackWhatsappMessage(client, context);
+                }
+
+                activeWaPhoneClean = cleanPhone(client.telefone || client.id);
+                activeWaClientId = client.id || null;
                 activeWaContext = context;
-                activeWaPhoneClean = cleanPhone(phone);
-                document.getElementById('ai-wa-client-name').textContent = name;
-                document.getElementById('ai-wa-client-meta').textContent = meta || formatPhone(phone);
-                const textarea = document.getElementById('ai-wa-textarea');
-                textarea.value = message;
-                updateWhatsappLinkFromTextarea();
+
+                document.getElementById('ai-wa-client-name').textContent = client.nome || 'Cliente';
+                document.getElementById('ai-wa-client-meta').textContent = `${formatPhone(activeWaPhoneClean)} • ${Number(client.cartao_atual) || 0}/10 selos`;
+                document.getElementById('ai-wa-textarea').value = messageText;
+                updateWhatsappModalLink();
 
                 document.getElementById('ai-whatsapp-modal')?.classList.remove('hidden');
             } finally {
-                if (btn) setButtonLoading(btn, false);
+                if (triggerBtn) setButtonLoading(triggerBtn, false);
             }
         }
 
+        function triggerAutoWelcomeForNewClient(client) {
+            showToast(`Novo cadastro detectado: ${client.nome}! Preparando boas-vindas...`, 'info');
+            openWhatsappGeneratorModal(client, 'first', null);
+        }
+
+        async function generateQuickTestWhatsappMessage(btn) {
+            const nameVal = (document.getElementById('copilot-test-name')?.value || '').trim();
+            const phoneVal = (document.getElementById('copilot-test-phone')?.value || '').trim();
+            const contextVal = document.getElementById('copilot-test-context')?.value || 'first';
+            const digits = cleanPhone(phoneVal);
+
+            if (!nameVal) {
+                showToast('Digite ou selecione o nome do cliente.', 'warning');
+                document.getElementById('copilot-test-name')?.focus();
+                return;
+            }
+            if (digits.length < 10) {
+                showToast('Informe um número de WhatsApp válido com DDD.', 'warning');
+                document.getElementById('copilot-test-phone')?.focus();
+                return;
+            }
+
+            const clientObj = selectedQuickClient || managerClients.find((c) => cleanPhone(c.telefone || c.id) === digits) || {
+                id: digits,
+                nome: nameVal,
+                telefone: formatPhone(digits),
+                cartao_atual: contextVal === 'almost' ? 8 : 1,
+                recompensas_resgatadas: contextVal === 'vip' ? 3 : 0,
+                vouchers_ativos: contextVal === 'vouchers' ? [{ premio: 'Bebida Grátis' }] : []
+            };
+
+            await openWhatsappGeneratorModal(clientObj, contextVal, btn);
+        }
+
+        function closeAiWhatsappModal() {
+            document.getElementById('ai-whatsapp-modal')?.classList.add('hidden');
+        }
+
+        function copyAiWhatsappMessage() {
+            const textarea = document.getElementById('ai-wa-textarea');
+            if (!textarea) return;
+            textarea.select();
+            document.execCommand('copy');
+            showToast('Mensagem copiada para a área de transferência!', 'success');
+        }
+
         function markActiveWelcomeAsSent() {
-            if (activeWaClientId && (activeWaContext === 'first' || activeWaContext === 'new')) {
+            if (activeWaContext === 'first' && activeWaClientId) {
                 welcomedClientIds.add(activeWaClientId);
                 saveWelcomedClients();
                 renderCopilotLists();
@@ -4011,116 +4166,20 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
             }
         }
 
-        function updateWhatsappLinkFromTextarea() {
-            const linkEl = document.getElementById('ai-wa-open-link');
-            const text = document.getElementById('ai-wa-textarea')?.value || '';
-            if (!linkEl) return;
-            const phoneWithCountry = activeWaPhoneClean.startsWith('55') ? activeWaPhoneClean : `55${activeWaPhoneClean}`;
-            linkEl.href = `https://wa.me/${phoneWithCountry}?text=${encodeURIComponent(text)}`;
-        }
-
-        document.getElementById('ai-wa-textarea')?.addEventListener('input', updateWhatsappLinkFromTextarea);
-
-        async function generateClientWhatsappMessage(clientId, context, btn) {
-            const client = managerClients.find((c) => c.id === clientId);
-            if (!client) return;
-            const remaining = Math.max(0, TOTAL_STAMPS - (Number(client.cartao_atual) || 0));
-            const voucherTitle = Array.isArray(client.vouchers_ativos) && client.vouchers_ativos[0]
-                ? client.vouchers_ativos[0].premio
-                : '';
-
-            await openWhatsappGeneratorModal({
-                clientId: client.id,
-                name: client.nome || 'Cliente',
-                phone: client.telefone || client.id,
-                meta: `${client.telefone || formatPhone(client.id)} • ${client.cartao_atual || 0}/${TOTAL_STAMPS} pontos`,
-                context,
-                remaining,
-                voucherTitle
-            }, btn);
-        }
-
-        async function generateQuickTestWhatsappMessage(btn) {
-            const nameInput = document.getElementById('copilot-test-name');
-            const phoneInput = document.getElementById('copilot-test-phone');
-            const name = (nameInput?.value || '').trim();
-            let phone = (phoneInput?.value || '').trim();
-            const context = document.getElementById('copilot-test-context')?.value || 'first';
-
-            // Tenta localizar o cliente cadastrado pelo nome caso ainda não tenha clicado na sugestão
-            let matchedClient = selectedQuickClient;
-            if (!matchedClient && name) {
-                const normQuery = normalizeSearchText(name);
-                matchedClient = managerClients.find((c) => normalizeSearchText(c.nome || '') === normQuery)
-                    || managerClients.find((c) => normalizeSearchText(c.nome || '').includes(normQuery))
-                    || null;
-                if (matchedClient && !phone) {
-                    phone = matchedClient.telefone || formatPhone(matchedClient.id);
-                    if (phoneInput) phoneInput.value = phone;
-                }
-            }
-
-            if (!name) {
-                showToast('Digite o nome do cliente.', 'warning');
-                nameInput?.focus();
-                return;
-            }
-
-            if (cleanPhone(phone).length < 10) {
-                showToast('Selecione um cliente cadastrado ou informe um WhatsApp válido com DDD.', 'warning');
-                phoneInput?.focus();
-                return;
-            }
-
-            const remaining = matchedClient
-                ? Math.max(0, TOTAL_STAMPS - (Number(matchedClient.cartao_atual) || 0))
-                : 2;
-            const voucherTitle = matchedClient && Array.isArray(matchedClient.vouchers_ativos) && matchedClient.vouchers_ativos[0]
-                ? matchedClient.vouchers_ativos[0].premio
-                : '';
-
-            await openWhatsappGeneratorModal({
-                clientId: matchedClient?.id || null,
-                name: matchedClient?.nome || name,
-                phone,
-                meta: matchedClient
-                    ? `${formatPhone(phone)} • ${matchedClient.cartao_atual || 0}/${TOTAL_STAMPS} pontos`
-                    : `${formatPhone(phone)} • Envio rápido`,
-                context,
-                remaining,
-                voucherTitle
-            }, btn);
-        }
-
-        async function copyAiWhatsappMessage() {
-            const text = document.getElementById('ai-wa-textarea')?.value || '';
-            try {
-                await navigator.clipboard.writeText(text);
-                markActiveWelcomeAsSent();
-                showToast('Mensagem copiada!', 'success');
-            } catch {
-                showToast('Selecione e copie o texto manualmente.', 'info');
-            }
-        }
-
-        function closeAiWhatsappModal() {
-            document.getElementById('ai-whatsapp-modal')?.classList.add('hidden');
-        }
-
         // =====================================================================
         // 17. EXPORTAÇÃO DE DADOS EM CSV (UTF-8 COM BOM)
         // =====================================================================
         function csvEscape(value) {
-            const str = value === null || value === undefined ? '' : String(value);
+            const str = String(value ?? '');
             return `"${str.replace(/"/g, '""')}"`;
         }
 
-        function downloadCSV(filename, headers, rows) {
-            const csvLines = [
+        function downloadCsvFile(filename, headers, rows) {
+            const lines = [
                 headers.map(csvEscape).join(';'),
                 ...rows.map((row) => row.map(csvEscape).join(';'))
             ];
-            const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -4132,54 +4191,46 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
         }
 
         function exportClientsCSV() {
+            if (managerClients.length === 0) {
+                showToast('Não há clientes cadastrados para exportar.', 'info');
+                return;
+            }
             const headers = [
-                'nome',
-                'telefone',
-                'email',
-                'data_nascimento',
-                'bairro',
-                'cidade',
-                'bairro_cidade',
-                'cartao_atual',
-                'visitas_totais',
-                'recompensas_resgatadas',
-                'ultima_visita'
+                'Nome', 'Telefone', 'E-mail', 'Data de Nascimento',
+                'Bairro', 'Cidade', 'Bairro/Cidade',
+                'Cartão Atual', 'Visitas Totais', 'Recompensas Resgatadas',
+                'Vales Ativos', 'Última Visita', 'Data de Cadastro'
             ];
-            const rows = managerClients.map((c) => {
-                const parts = (c.bairro_cidade || '').split(',').map((s) => s.trim());
-                const bairro = c.bairro || parts[0] || '';
-                const cidade = c.cidade || parts[1] || '';
-                return [
-                    c.nome || '',
-                    c.telefone || formatPhone(c.id),
-                    c.email || '',
-                    c.data_nascimento || '',
-                    bairro,
-                    cidade,
-                    c.bairro_cidade || '',
-                    Number(c.cartao_atual) || 0,
-                    Number(c.visitas_totais) || 0,
-                    Number(c.recompensas_resgatadas) || 0,
-                    c.ultima_visita || ''
-                ];
-            });
-            downloadCSV(`clientes-cafe-encantado-${getLocalDateKey()}.csv`, headers, rows);
-            showToast('Arquivo CSV de clientes baixado!', 'success');
+            const rows = managerClients.map((c) => [
+                c.nome || '',
+                c.telefone || formatPhone(c.id),
+                c.email || '',
+                formatDateBrFromKey(c.data_nascimento),
+                c.bairro || '',
+                c.cidade || '',
+                c.bairro_cidade || '',
+                Number(c.cartao_atual) || 0,
+                Number(c.visitas_totais) || 0,
+                Number(c.recompensas_resgatadas) || 0,
+                Array.isArray(c.vouchers_ativos) ? c.vouchers_ativos.map((v) => v.premio).join(' | ') : '',
+                formatDateBrFromKey(c.ultima_visita),
+                formatTimestamp(c.data_cadastro)
+            ]);
+            downloadCsvFile(`clientes-cafe-encantado-${getLocalDateKey()}.csv`, headers, rows);
+            showToast('CSV de clientes exportado com sucesso!', 'success');
         }
 
         function exportHistoryCSV() {
-            const headers = [
-                'data',
-                'hora',
-                'dia_da_semana',
-                'tipo_evento',
-                'nome_cliente',
-                'telefone',
-                'brinde_sorteado'
-            ];
-            const sorted = [...managerHistory].sort((a, b) => `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`));
+            if (managerHistory.length === 0) {
+                showToast('Não há histórico de visitas para exportar.', 'info');
+                return;
+            }
+            const sorted = [...managerHistory].sort((a, b) =>
+                `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`)
+            );
+            const headers = ['Data', 'Hora', 'Dia da Semana', 'Tipo de Evento', 'Cliente', 'Telefone', 'Brinde Sorteado'];
             const rows = sorted.map((h) => [
-                h.data || '',
+                formatDateBrFromKey(h.data),
                 h.hora || '',
                 h.dia_da_semana || '',
                 h.tipo_evento || '',
@@ -4187,89 +4238,100 @@ Retorne apenas o texto pronto da mensagem, sem aspas.`;
                 h.telefone || '',
                 h.brinde_sorteado || ''
             ]);
-            downloadCSV(`historico-visitas-cafe-encantado-${getLocalDateKey()}.csv`, headers, rows);
-            showToast('Arquivo CSV de histórico baixado!', 'success');
+            downloadCsvFile(`historico-visitas-cafe-encantado-${getLocalDateKey()}.csv`, headers, rows);
+            showToast('CSV do histórico de visitas exportado com sucesso!', 'success');
         }
 
         // =====================================================================
-        // 18. MÁSCARAS DE TELEFONE, EVENTOS GLOBAIS E EXPOSIÇÃO NO WINDOW
+        // 18. MÁSCARAS, EVENTOS GLOBAIS E EXPOSIÇÃO PARA HANDLERS INLINE
         // =====================================================================
         ['checkin-phone', 'reg-phone', 'copilot-test-phone'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.addEventListener('input', (e) => {
-                    e.target.value = formatPhone(e.target.value);
-                });
-            }
+            document.getElementById(id)?.addEventListener('input', (e) => {
+                e.target.value = formatPhone(e.target.value);
+            });
         });
+
+        document.getElementById('ai-wa-textarea')?.addEventListener('input', updateWhatsappModalLink);
 
         document.addEventListener('click', (e) => {
-            const menu = document.getElementById('client-action-menu');
-            if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target)) {
+            const actionMenu = document.getElementById('client-action-menu');
+            if (actionMenu && !actionMenu.classList.contains('hidden') && !actionMenu.contains(e.target)) {
                 closeClientActionMenu();
             }
-            const popover = document.getElementById('manager-notifications-popover');
-            const bellBtn = document.getElementById('btn-manager-notifications');
-            if (popover && !popover.classList.contains('hidden') && !popover.contains(e.target) && !bellBtn?.contains(e.target)) {
-                popover.classList.add('hidden');
-                bellBtn?.setAttribute('aria-expanded', 'false');
+
+            const notifPopover = document.getElementById('manager-notifications-popover');
+            const notifBtn = document.getElementById('btn-manager-notifications');
+            if (
+                notifPopover &&
+                !notifPopover.classList.contains('hidden') &&
+                !notifPopover.contains(e.target) &&
+                !notifBtn?.contains(e.target)
+            ) {
+                notifPopover.classList.add('hidden');
+                notifBtn?.setAttribute('aria-expanded', 'false');
             }
-            const suggestions = document.getElementById('copilot-name-suggestions');
-            const quickNameInput = document.getElementById('copilot-test-name');
-            if (suggestions && !suggestions.classList.contains('hidden') && !suggestions.contains(e.target) && e.target !== quickNameInput) {
-                suggestions.classList.add('hidden');
+
+            const suggestionsBox = document.getElementById('copilot-name-suggestions');
+            const nameInput = document.getElementById('copilot-test-name');
+            if (
+                suggestionsBox &&
+                !suggestionsBox.classList.contains('hidden') &&
+                !suggestionsBox.contains(e.target) &&
+                e.target !== nameInput
+            ) {
+                suggestionsBox.classList.add('hidden');
             }
         });
 
-        // Expõe as funções chamadas por onclick/onchange no HTML
+        // Expõe as funções usadas em atributos onclick/onchange/oninput do HTML
         Object.assign(window, {
             switchTab,
             goToRegisterWithPhone,
             resetCheckinView,
             handleCityChange,
             handleNeighborhoodChange,
-            openPinModal,
-            closePinModal,
             openWheelModal,
             spinWheel,
             redeemJustWonVoucherNow,
             closeWheelModal,
-            openManagerPanel,
+            openPinModal,
+            closePinModal,
             closeManagerPanel,
+            toggleNotificationsPopover,
+            markNotificationsRead,
+            focusCopilotFromNotification,
+            exportClientsCSV,
+            exportHistoryCSV,
+            analyzeWeekWithAI,
             toggleGpsRequirement,
             simulateRewardTestClient,
             simulateClientReadyReward,
             openClientCardFromManager,
             togglePrizesEditor,
-            updateDraftPrize,
+            resetDefaultPrizes,
             addManagerPrizeRow,
             removeManagerPrizeRow,
-            resetDefaultPrizes,
+            updateDraftPrizeField,
             saveManagerPrizes,
-            toggleNotificationsPopover,
-            markNotificationsRead,
-            jumpToCopilotTab,
             saveGeminiApiKeyFromUI,
-            analyzeWeekWithAI,
-            switchCopilotTab,
             toggleAutoWelcome,
+            switchCopilotTab,
             handleQuickClientNameInput,
-            selectQuickClientSuggestion,
-            markActiveWelcomeAsSent,
-            generateClientWhatsappMessage,
+            selectQuickClient,
             generateQuickTestWhatsappMessage,
-            copyAiWhatsappMessage,
+            openWhatsappGeneratorModal,
             closeAiWhatsappModal,
+            copyAiWhatsappMessage,
+            markActiveWelcomeAsSent,
+            toggleClientSortOrder,
             openClientActionMenu,
             handleClientActionMenuChoice,
             openManagerConfirmModal,
             closeManagerConfirmModal,
-            executeManagerConfirmAction,
-            exportClientsCSV,
-            exportHistoryCSV
+            executeManagerConfirmAction
         });
 
-        // Inicialização inicial
+        // Inicialização da interface e sincronização de configurações
         initLocationSelectors();
         renderWheelSVG();
         renderManagerWheelPreview();
